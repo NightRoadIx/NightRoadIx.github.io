@@ -1,0 +1,1353 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Magnetismo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
+
+<script>
+/* el tema se fija antes del primer pintado para que no parpadee */
+(function () {
+  var r = document.documentElement, t = null;
+  try { t = localStorage.getItem("banco-tema"); } catch (e) {}
+  if (t !== "claro" && t !== "oscuro") t = r.getAttribute("data-theme") === "light" ? "claro" : "oscuro";
+  r.setAttribute("data-tema", t);
+})();
+</script>
+
+<style>
+/* Layout: visor a la izquierda, panel de instrumento a la derecha; una pestaña por herramienta,
+   apila bajo 880px. Mismo sistema visual que los bancos de los otros cursos. */
+:root {
+  color-scheme: dark;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  --bg: #0a0e15; --panel: #111722; --panel-2: #161e2b; --line: #223044; --line-rgb: 34,48,68;
+  --fg: #dde5f0; --dim: #8695aa;
+  --acc: #f2c454; --acc-rgb: 242,196,84;
+  --cy: #5fa8d8; --cy-rgb: 95,168,216;
+  --vi: #a888d8; --vi-rgb: 168,136,216;
+  --ok: #52b87c; --ok-rgb: 82,184,124;
+  --no: #d4624a; --no-rgb: 212,98,74;
+  --or: #e0743c; --or-rgb: 224,116,60;
+  --vp: #050709;
+  --hot: #6d3a2a; --good: #2a5c3f;
+  --sans: "IBM Plex Sans", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --math: "Cambria Math", "STIX Two Math", "Times New Roman", serif;
+}
+:root[data-tema="claro"] {
+  color-scheme: light;
+  --bg: #f4f6f9; --panel: #ffffff; --panel-2: #eef1f6; --line: #d9dfe7; --line-rgb: 217,223,231;
+  --fg: #253243; --dim: #61728b;
+  --acc: #936904; --acc-rgb: 147,105,4;
+  --cy: #1a76b1; --cy-rgb: 26,118,177;
+  --vi: #8853d7; --vi-rgb: 136,83,215;
+  --ok: #27804c; --ok-rgb: 39,128,76;
+  --no: #ce3c1d; --no-rgb: 206,60,29;
+  --or: #c14a0d; --or-rgb: 193,74,13;
+  --vp: #f7f9fc;
+  --hot: #e8bfb2; --good: #b8dcc6;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.55; margin: 0; }
+
+.wrap {
+  position: relative; max-width: 1200px; margin: 0 auto; padding-block: 20px 36px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+header { padding-right: 46px; }
+.back { font-family: var(--mono); font-size: 11.5px; letter-spacing: .06em; color: var(--dim); text-decoration: none; display: inline-block; margin-bottom: 10px; }
+.back:hover { color: var(--acc); }
+.eyebrow { font-family: var(--mono); font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); margin: 0 0 6px; }
+h1 { font-size: clamp(22px, 4.4vw, 31px); font-weight: 600; letter-spacing: -.015em; margin: 0 0 8px; text-wrap: balance; }
+.lede { color: var(--dim); margin: 0; max-width: 70ch; font-size: 14.5px; }
+.lede b { color: var(--fg); font-weight: 500; }
+
+/* pestañas */
+nav { display: flex; flex-wrap: wrap; gap: 5px; margin: 18px 0 14px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.tab {
+  font-family: var(--sans); font-size: 13px; font-weight: 500; color: var(--dim); background: transparent;
+  border: 1px solid transparent; border-radius: 7px; padding: 6px 11px; cursor: pointer;
+  display: flex; align-items: baseline; gap: 7px; transition: color .14s, background .14s, border-color .14s;
+}
+.tab:hover { color: var(--fg); background: var(--panel); }
+.tab[aria-selected="true"] { color: var(--bg); background: var(--acc); border-color: var(--acc); font-weight: 600; }
+.tab .n { font-family: var(--mono); font-size: 10.5px; opacity: .62; }
+.tab:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
+.tab.sep { margin-left: 8px; }
+
+/* escenario */
+.stage { display: grid; grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 880px) { .stage { grid-template-columns: minmax(0, 1fr); } }
+.viewport {
+  position: relative; background: var(--vp); border: 1px solid var(--line); border-radius: 10px;
+  overflow: hidden; aspect-ratio: 4 / 3; min-width: 0; max-width: 100%;
+}
+.viewport canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.hint {
+  position: absolute; left: 11px; bottom: 9px; font-family: var(--mono); font-size: 10.5px; letter-spacing: .05em;
+  color: var(--dim); pointer-events: none; opacity: .8;
+}
+@media (max-width: 700px) { .hint { display: none; } }
+
+.panel {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 16px 16px 18px; min-width: 0; display: flex; flex-direction: column; gap: 14px;
+}
+.ask { font-size: 14px; margin: 0; padding-left: 11px; border-left: 3px solid var(--acc); }
+.ask b { color: var(--acc); font-weight: 600; }
+
+.ctrl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctrl-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.ctrl label { font-size: 12.5px; color: var(--dim); font-weight: 500; }
+.ctrl output { font-family: var(--mono); font-size: 13.5px; font-weight: 500; color: var(--acc); font-variant-numeric: tabular-nums; }
+.pair2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; }
+
+input[type="range"] { width: 100%; -webkit-appearance: none; appearance: none; background: transparent; margin: 2px 0; cursor: pointer; }
+input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--panel-2); border: 1px solid var(--line); }
+input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--panel-2); border: 1px solid var(--line); }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 15px; height: 15px; border-radius: 50%; background: var(--acc); border: none; margin-top: -6.5px; }
+input[type="range"]::-moz-range-thumb { width: 15px; height: 15px; border-radius: 50%; background: var(--acc); border: none; }
+input[type="range"]:focus-visible { outline: 2px solid var(--cy); outline-offset: 4px; }
+
+select, input[type="text"], input[type="number"] {
+  font: 500 14px var(--mono); color: var(--fg); background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: 6px; padding: 7px 9px; width: 100%; min-width: 0;
+}
+select { font-family: var(--sans); }
+select:focus-visible, input:focus-visible { outline: 2px solid var(--cy); outline-offset: 1px; }
+
+.toggle { display: flex; gap: 6px; flex-wrap: wrap; }
+.toggle button, .btn {
+  flex: 1; font-family: var(--sans); font-size: 12.5px; font-weight: 500; background: var(--panel-2); color: var(--dim);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; cursor: pointer; white-space: nowrap;
+  transition: color .14s, background .14s, border-color .14s;
+}
+.toggle button[aria-pressed="true"] { background: rgba(var(--acc-rgb), .14); color: var(--acc); border-color: rgba(var(--acc-rgb), .42); }
+.btn:hover, .toggle button:hover { color: var(--fg); border-color: var(--dim); }
+.toggle button:focus-visible, .btn:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
+.chk { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--dim); }
+.chk input { accent-color: var(--acc); }
+
+.readout { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 1px; }
+.row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; align-items: baseline; padding: 5px 0; }
+.row + .row { border-top: 1px solid rgba(var(--line-rgb), .55); }
+.row .k { font-size: 12.5px; color: var(--dim); min-width: 0; }
+.row .k em { font-family: var(--mono); font-style: normal; color: var(--fg); font-size: 12px; }
+.row .v { font-family: var(--mono); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.row.hero { padding: 8px 0 6px; }
+.row.hero .k { font-size: 13px; color: var(--fg); font-weight: 500; }
+.row.hero .v { font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
+.v.acc { color: var(--acc); } .v.cy { color: var(--cy); } .v.ok { color: var(--ok); } .v.no { color: var(--no); }
+.v.vi { color: var(--vi); } .v.or { color: var(--or); } .v.dim { color: var(--dim); }
+.sect { font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); margin: 6px 0 1px; padding-top: 8px; border-top: 1px solid var(--line); }
+
+.note { font-size: 12.5px; line-height: 1.5; color: var(--dim); background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; padding: 10px 12px; margin: 0; }
+.note b { color: var(--fg); font-weight: 600; }
+.note.hot { border-color: var(--hot); } .note.hot b { color: var(--no); }
+.note.good { border-color: var(--good); } .note.good b { color: var(--ok); }
+.legend { display: flex; flex-wrap: wrap; gap: 5px 14px; font-size: 11.5px; color: var(--dim); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 11px; height: 3px; border-radius: 2px; display: inline-block; flex: none; }
+
+/* visor de conversiones */
+.htmlview { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 22px; padding: 22px; overflow: auto; }
+.bigres { font-family: var(--mono); font-size: clamp(22px, 4.2vw, 34px); font-weight: 600; letter-spacing: -.01em; text-align: center; font-variant-numeric: tabular-nums; }
+.bigres .from { color: var(--fg); } .bigres .to { color: var(--acc); } .bigres .eqs { color: var(--dim); font-weight: 400; margin: 0 .3em; }
+.chainv { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 12px; font-family: var(--mono); font-size: 15px; }
+.chainv .op { color: var(--dim); }
+.chainv .term { display: inline-flex; gap: 6px; align-items: baseline; }
+.frac { display: inline-flex; flex-direction: column; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 6px 12px; }
+.frac .num, .frac .den { display: flex; gap: 6px; align-items: baseline; white-space: nowrap; }
+.frac .num { border-bottom: 1.5px solid var(--dim); padding-bottom: 4px; margin-bottom: 4px; }
+.u { color: var(--cy); }
+.u.x { color: var(--dim); text-decoration: line-through; text-decoration-color: var(--no); text-decoration-thickness: 2px; }
+.chainv .res { color: var(--acc); font-weight: 600; }
+.steps-v { margin: 0 auto; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; color: var(--dim); max-width: 52ch; }
+.steps-v b { color: var(--fg); font-weight: 500; }
+
+/* visor de análisis dimensional */
+.eqbig { font-family: var(--math); font-size: clamp(24px, 4.4vw, 38px); text-align: center; color: var(--fg); white-space: nowrap; overflow-x: auto; }
+.terms { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.term-c { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 9px 14px; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 112px; }
+.term-c .t { font-family: var(--math); font-size: 19px; }
+.term-c .d { font-family: var(--mono); font-size: 14px; font-weight: 500; }
+.term-c.ok { border-color: rgba(var(--ok-rgb), .6); } .term-c.ok .d { color: var(--ok); }
+.term-c.no { border-color: rgba(var(--no-rgb), .6); } .term-c.no .d { color: var(--no); }
+.waiting { text-align: center; color: var(--dim); font-size: 13.5px; }
+.m { font-family: var(--math); font-size: 1.06em; white-space: nowrap; }
+
+/* pestañas a todo el ancho */
+.full { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; align-items: start; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px 15px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.card .tag { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--cy); }
+.card h3 { font-size: 15.5px; font-weight: 600; margin: 0; }
+.card p.q { font-size: 14px; margin: 0; }
+details { border-top: 1px solid rgba(var(--line-rgb), .7); padding-top: 8px; }
+summary { cursor: pointer; font-size: 12.5px; font-weight: 500; color: var(--acc); list-style: none; display: inline-flex; align-items: center; gap: 7px; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "+"; font-family: var(--mono); width: 16px; height: 16px; border: 1.3px solid var(--acc); border-radius: 4px; display: inline-grid; place-items: center; font-size: 11px; line-height: 1; }
+details[open] summary::before { content: "−"; }
+summary:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; border-radius: 4px; }
+.steps { margin: 10px 0 0; padding-left: 1.2rem; display: grid; gap: 6px; font-size: 13.5px; }
+.steps li::marker { font-family: var(--mono); color: var(--dim); font-size: 12px; }
+.ans { display: inline-block; margin-left: 4px; font-family: var(--mono); font-size: 12.5px; font-weight: 500; color: var(--ok); background: rgba(var(--ok-rgb), .12); border-radius: 4px; padding: 1px 7px; }
+
+.opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.opts button { font: 500 13.5px var(--mono); text-align: left; color: var(--fg); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 11px; cursor: pointer; }
+.opts button:hover:not(:disabled) { border-color: var(--acc); }
+.opts button:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
+.opts button.right { border-color: var(--ok); background: rgba(var(--ok-rgb), .12); color: var(--ok); }
+.opts button.wrong { border-color: var(--no); background: rgba(var(--no-rgb), .12); color: var(--no); }
+.opts button:disabled { cursor: default; }
+.fb { margin: 0; font-size: 13px; color: var(--dim); }
+.fb b.ok { color: var(--ok); } .fb b.no { color: var(--no); }
+.scorebar { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-family: var(--mono); font-size: 13px; color: var(--dim); }
+.scorebar b { color: var(--acc); font-weight: 600; }
+
+footer { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--dim); max-width: 80ch; }
+footer a { color: var(--dim); }
+
+.tema {
+  position: absolute; top: 20px; right: max(16px, env(safe-area-inset-right, 0px)); z-index: 5; width: 34px; height: 34px; padding: 0;
+  display: grid; place-items: center; background: var(--panel); color: var(--dim);
+  border: 1px solid var(--line); border-radius: 8px; cursor: pointer; transition: color .14s, border-color .14s, background .14s;
+}
+.tema:hover { color: var(--acc); border-color: var(--acc); background: var(--panel-2); }
+.tema:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
+.tema svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; display: none; }
+.tema .sol { display: block; }
+:root[data-tema="claro"] .tema .sol { display: none; }
+:root[data-tema="claro"] .tema .luna { display: block; }
+
+@media (max-width: 560px) { .opts { grid-template-columns: minmax(0, 1fr); } .full { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .001ms !important; transition-duration: .001ms !important; } }
+
+/* fuerzas a elegir y subpaneles */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button {
+  font-family: var(--sans); font-size: 12.5px; font-weight: 500; background: var(--panel-2); color: var(--dim);
+  border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; cursor: pointer;
+}
+.chips button:hover { color: var(--fg); border-color: var(--dim); }
+.chips button[aria-pressed="true"] { background: rgba(var(--acc-rgb), .14); color: var(--acc); border-color: rgba(var(--acc-rgb), .42); }
+.chips button:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
+.sub { display: flex; flex-direction: column; gap: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <button class="tema" id="tema" type="button" aria-label="Cambiar a modo claro">
+    <svg class="sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.3"/><path d="M12 2.6v2.4M12 19v2.4M4.3 4.3l1.7 1.7M18 18l1.7 1.7M2.6 12H5M19 12h2.4M4.3 19.7 6 18M18 6l1.7-1.7"/></svg>
+    <svg class="luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.8A8.6 8.6 0 0 1 9.2 3.5a7.7 7.7 0 1 0 11.3 11.3Z"/></svg>
+  </button>
+  <header>
+    <a class="back" href="physical.html">← Propedéutico de Física</a>
+    <p class="eyebrow">Electromagnetismo · Propedéutico</p>
+    <h1>Magnetismo</h1>
+    <p class="lede">El mismo motor que mueve al auto eléctrico lo frena y recarga la batería. Aquí se ve de dónde sale el campo magnético, qué fuerza ejerce sobre cargas y corrientes, y <b>cómo un motor se vuelve generador cuando las ruedas lo hacen girar</b>.</p>
+  </header>
+
+  <nav role="tablist" aria-label="Montajes">
+    <button class="tab" role="tab" id="t-campo" aria-controls="p-campo" aria-selected="true"><span class="n">01</span> Campo y Ampère</button>
+    <button class="tab" role="tab" id="t-lorentz" aria-controls="p-lorentz" aria-selected="false" tabindex="-1"><span class="n">02</span> Fuerza sobre una carga</button>
+    <button class="tab" role="tab" id="t-conductor" aria-controls="p-conductor" aria-selected="false" tabindex="-1"><span class="n">03</span> Fuerza sobre un conductor</button>
+    <button class="tab" role="tab" id="t-motor" aria-controls="p-motor" aria-selected="false" tabindex="-1"><span class="n">04</span> Motor y generador</button>
+    <button class="tab" role="tab" id="t-faraday" aria-controls="p-faraday" aria-selected="false" tabindex="-1"><span class="n">05</span> Faraday y Lenz</button>
+    <button class="tab" role="tab" id="t-frenado" aria-controls="p-frenado" aria-selected="false" tabindex="-1"><span class="n">06</span> Frenado por inducción</button>
+    <button class="tab" role="tab" id="t-auto" aria-controls="p-auto" aria-selected="false" tabindex="-1"><span class="n">07</span> Motor-generador del auto</button>
+    <button class="tab" role="tab" id="t-transformador" aria-controls="p-transformador" aria-selected="false" tabindex="-1"><span class="n">08</span> Transformador</button>
+    <button class="tab sep" role="tab" id="t-ejemplos" aria-controls="p-ejemplos" aria-selected="false" tabindex="-1">Ejemplos</button>
+    <button class="tab" role="tab" id="t-autoevaluacion" aria-controls="p-autoevaluacion" aria-selected="false" tabindex="-1">Autoevaluación</button>
+  </nav>
+
+  <!-- ============ 01 CAMPO Y AMPÈRE ============ -->
+  <section class="stage" id="p-campo" role="tabpanel" aria-labelledby="t-campo">
+    <div class="viewport"><canvas id="caCanvas" aria-label="Campo magnético de un alambre recto o de un solenoide"></canvas><div class="hint" id="caHint">arrastra el punto P</div></div>
+    <div class="panel">
+      <div class="toggle" role="group" aria-label="Fuente del campo">
+        <button type="button" data-ca="alambre" aria-pressed="true">Alambre recto</button>
+        <button type="button" data-ca="solenoide" aria-pressed="false">Solenoide</button>
+      </div>
+      <p class="ask" id="caAsk"></p>
+      <div class="sub" id="caSubA">
+        <div class="ctrl"><div class="ctrl-top"><label for="caI">Corriente &nbsp;I (+ sale de la pantalla)</label><output id="caIo"></output></div><input type="range" id="caI" min="-400" max="400" step="10" value="200"></div>
+      </div>
+      <div class="sub" id="caSubS" hidden>
+        <div class="pair2">
+          <div class="ctrl"><div class="ctrl-top"><label for="caN">Vueltas &nbsp;N</label><output id="caNo"></output></div><input type="range" id="caN" min="50" max="2000" step="50" value="1000"></div>
+          <div class="ctrl"><div class="ctrl-top"><label for="caL">Largo &nbsp;L</label><output id="caLo"></output></div><input type="range" id="caL" min="5" max="50" step="1" value="20"></div>
+        </div>
+        <div class="ctrl"><div class="ctrl-top"><label for="caIs">Corriente &nbsp;I</label><output id="caIso"></output></div><input type="range" id="caIs" min="0" max="100" step="1" value="20"></div>
+      </div>
+      <div class="readout">
+        <div class="row hero"><div class="k" id="caBk">Campo en P &nbsp;<em>B = μ₀ I / 2πr</em></div><div class="v acc" id="caB">—</div></div>
+        <div class="row"><div class="k" id="caR1k">Distancia al alambre &nbsp;<em>r</em></div><div class="v" id="caR1">—</div></div>
+        <div class="row"><div class="k" id="caR2k">Ley de Ampère &nbsp;<em>B · 2πr</em></div><div class="v cy" id="caR2">—</div></div>
+        <div class="row"><div class="k">Comparado con el campo de la Tierra (50 μT)</div><div class="v vi" id="caR3">—</div></div>
+      </div>
+      <p class="note" id="caNote"></p>
+    </div>
+  </section>
+
+  <!-- ============ 02 FUERZA SOBRE UNA CARGA ============ -->
+  <section class="stage" id="p-lorentz" role="tabpanel" aria-labelledby="t-lorentz" hidden>
+    <div class="viewport"><canvas id="loCanvas" aria-label="Partícula cargada girando en un campo magnético que entra en la pantalla"></canvas><div class="hint">B entra en la pantalla (×)</div></div>
+    <div class="panel">
+      <p class="ask">Un campo magnético empuja a una carga en movimiento de lado, nunca en la dirección en que va. <b>¿Por qué la carga termina dando vueltas, y de qué depende el radio?</b></p>
+      <div class="toggle" role="group" aria-label="Partícula">
+        <button type="button" data-lo="e" aria-pressed="false">Electrón</button>
+        <button type="button" data-lo="p" aria-pressed="true">Protón</button>
+      </div>
+      <div class="pair2">
+        <div class="ctrl"><div class="ctrl-top"><label for="loV">Rapidez &nbsp;v</label><output id="loVo"></output></div><input type="range" id="loV" min="0" max="200" step="1" value="100"></div>
+        <div class="ctrl"><div class="ctrl-top"><label for="loB">Campo &nbsp;B</label><output id="loBo"></output></div><input type="range" id="loB" min="0" max="200" step="1" value="185"></div>
+      </div>
+      <div class="chips" id="loPresets" role="group" aria-label="Casos">
+        <button type="button" data-p="prot" aria-pressed="false">Protón a 10⁶ m/s en 0.5 T</button>
+        <button type="button" data-p="e360" aria-pressed="false">Electrón de 360 V en 1 mT</button>
+      </div>
+      <div class="readout">
+        <div class="row hero"><div class="k">Radio de la órbita &nbsp;<em>r = m v / |q| B</em></div><div class="v acc" id="loR">—</div></div>
+        <div class="row"><div class="k">Fuerza &nbsp;<em>F = |q| v B</em></div><div class="v cy" id="loF">—</div></div>
+        <div class="row"><div class="k">Periodo &nbsp;<em>T = 2π m / |q| B</em></div><div class="v vi" id="loT">—</div></div>
+        <div class="row"><div class="k">Sentido de giro</div><div class="v" id="loSen">—</div></div>
+        <div class="row"><div class="k">Trabajo del campo sobre la carga</div><div class="v ok">0 J</div></div>
+      </div>
+      <p class="note" id="loNote"></p>
+    </div>
+  </section>
+
+  <!-- ============ 03 FUERZA SOBRE UN CONDUCTOR ============ -->
+  <section class="stage" id="p-conductor" role="tabpanel" aria-labelledby="t-conductor" hidden>
+    <div class="viewport"><canvas id="coCanvas" aria-label="Alambre con corriente dentro de un imán, o dos alambres paralelos"></canvas><div class="hint" id="coHint">⊙ sale de la pantalla · ⊗ entra</div></div>
+    <div class="panel">
+      <div class="toggle" role="group" aria-label="Montaje">
+        <button type="button" data-co="iman" aria-pressed="true">Alambre en un imán</button>
+        <button type="button" data-co="dos" aria-pressed="false">Dos alambres (Ampère)</button>
+      </div>
+      <p class="ask" id="coAsk"></p>
+      <div class="sub" id="coSubI">
+        <div class="pair2">
+          <div class="ctrl"><div class="ctrl-top"><label for="coB">Campo &nbsp;B</label><output id="coBo"></output></div><input type="range" id="coB" min="0" max="150" step="1" value="100"></div>
+          <div class="ctrl"><div class="ctrl-top"><label for="coI">Corriente &nbsp;I</label><output id="coIo"></output></div><input type="range" id="coI" min="0" max="400" step="1" value="341"></div>
+        </div>
+        <div class="pair2">
+          <div class="ctrl"><div class="ctrl-top"><label for="coL">Largo dentro del campo &nbsp;L</label><output id="coLo"></output></div><input type="range" id="coL" min="2" max="30" step="1" value="15"></div>
+          <div class="ctrl"><div class="ctrl-top"><label for="coT">Ángulo con B &nbsp;θ</label><output id="coTo"></output></div><input type="range" id="coT" min="0" max="180" step="1" value="90"></div>
+        </div>
+      </div>
+      <div class="sub" id="coSubD" hidden>
+        <div class="pair2">
+          <div class="ctrl"><div class="ctrl-top"><label for="coI1">Corriente &nbsp;I₁</label><output id="coI1o"></output></div><input type="range" id="coI1" min="-300" max="300" step="10" value="200"></div>
+          <div class="ctrl"><div class="ctrl-top"><label for="coI2">Corriente &nbsp;I₂</label><output id="coI2o"></output></div><input type="range" id="coI2" min="-300" max="300" step="10" value="-200"></div>
+        </div>
+        <div class="ctrl"><div class="ctrl-top"><label for="coD">Separación &nbsp;d</label><output id="coDo"></output></div><input type="range" id="coD" min="5" max="100" step="1" value="20"></div>
+      </div>
+      <div class="readout">
+        <div class="row hero"><div class="k" id="coFk">Fuerza &nbsp;<em>F = B I L sen θ</em></div><div class="v acc" id="coF">—</div></div>
+        <div class="row"><div class="k" id="coR1k">—</div><div class="v cy" id="coR1">—</div></div>
+        <div class="row"><div class="k" id="coR2k">—</div><div class="v" id="coR2">—</div></div>
+      </div>
+      <p class="note" id="coNote"></p>
+    </div>
+  </section>
+
+  <!-- ============ 04 MOTOR Y GENERADOR ============ -->
+  <section class="stage" id="p-motor" role="tabpanel" aria-labelledby="t-motor" hidden>
+    <div class="viewport"><canvas id="moCanvas" aria-label="Espira que gira entre los polos de un imán, vista de frente, con la gráfica de par o de fem"></canvas><div class="hint" id="moHint">la espira vista desde un extremo</div></div>
+    <div class="panel">
+      <div class="toggle" role="group" aria-label="Modo">
+        <button type="button" data-mo="motor" aria-pressed="true">Motor</button>
+        <button type="button" data-mo="gen" aria-pressed="false">Generador</button>
+      </div>
+      <p class="ask" id="moAsk"></p>
+      <div class="pair2">
+        <div class="ctrl"><div class="ctrl-top"><label for="moN">Vueltas &nbsp;N</label><output id="moNo"></output></div><input type="range" id="moN" min="1" max="200" step="1" value="100"></div>
+        <div class="ctrl"><div class="ctrl-top"><label for="moB">Campo &nbsp;B</label><output id="moBo"></output></div><input type="range" id="moB" min="5" max="150" step="1" value="80"></div>
+      </div>
+      <div class="pair2">
+        <div class="ctrl"><div class="ctrl-top"><label for="moA">Lado de la espira</label><output id="moAo"></output></div><input type="range" id="moA" min="2" max="20" step="1" value="10"></div>
+        <div class="ctrl" id="moIc"><div class="ctrl-top"><label for="moI">Corriente &nbsp;I</label><output id="moIo"></output></div><input type="range" id="moI" min="0" max="50" step="1" value="10"></div>
+        <div class="ctrl" id="moWc" hidden><div class="ctrl-top"><label for="moW">Velocidad de giro</label><output id="moWo"></output></div><input type="range" id="moW" min="0" max="3600" step="60" value="3600"></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="moCom" checked> Con conmutador (escobillas que invierten la conexión cada media vuelta)</label>
+      <div class="readout">
+        <div class="row hero"><div class="k" id="moHk">—</div><div class="v acc" id="moH">—</div></div>
+        <div class="row"><div class="k" id="moR1k">—</div><div class="v cy" id="moR1">—</div></div>
+        <div class="row"><div class="k" id="moR2k">—</div><div class="v" id="moR2">—</div></div>
+        <div class="row"><div class="k">Constante del motor &nbsp;<em>k = N B A</em></div><div class="v vi" id="moK">—</div></div>
+      </div>
+      <p class="note" id="moNote"></p>
+    </div>
+  </section>
+
+  <!-- ============ 05 FARADAY Y LENZ ============ -->
+  <section class="stage" id="p-faraday" role="tabpanel" aria-labelledby="t-faraday" hidden>
+    <div class="viewport"><canvas id="faCanvas" aria-label="Imán que se acerca y se aleja de una bobina, con la gráfica del flujo y la fem inducida"></canvas><div class="hint" id="faHint">abajo: flujo y fem en los últimos 4 s</div></div>
+    <div class="panel">
+      <p class="ask">Un imán quieto junto a una bobina no hace nada. <b>¿Qué tiene que cambiar para que aparezca voltaje, y hacia dónde circula la corriente inducida?</b></p>
+      <div class="toggle" role="group" aria-label="Movimiento">
+        <button type="button" data-fa="mover" aria-pressed="true">Mover el imán</button>
+        <button type="button" data-fa="quieto" aria-pressed="false">Dejarlo quieto</button>
+      </div>
+      <div class="toggle" role="group" aria-label="Polo hacia la bobina">
+        <button type="button" data-fp="N" aria-pressed="true">Polo N hacia la bobina</button>
+        <button type="button" data-fp="S" aria-pressed="false">Polo S hacia la bobina</button>
+      </div>
+      <div class="pair2">
+        <div class="ctrl"><div class="ctrl-top"><label for="faF">Vaivén del imán</label><output id="faFo"></output></div><input type="range" id="faF" min="1" max="20" step="1" value="5"></div>
+        <div class="ctrl"><div class="ctrl-top"><label for="faN">Vueltas de la bobina &nbsp;N</label><output id="faNo"></output></div><input type="range" id="faN" min="50" max="1000" step="50" value="500"></div>
+      </div>
+      <div class="readout">
+        <div class="row hero"><div class="k">Fem inducida &nbsp;<em>ε = −N dΦ/dt</em></div><div class="v acc" id="faE">—</div></div>
+        <div class="row"><div class="k">Flujo en cada vuelta &nbsp;<em>Φ = B A</em></div><div class="v cy" id="faPhi">—</div></div>
+        <div class="row"><div class="k">El imán</div><div class="v" id="faMov">—</div></div>
+        <div class="row"><div class="k">Polo que aparece en la cara de la bobina</div><div class="v or" id="faPolo">—</div></div>
+        <div class="row"><div class="k">Fem máxima en el vaivén</div><div class="v dim" id="faMax">—</div></div>
+      </div>
+      <p class="note" id="faNote"></p>
+    </div>
+  </section>
+
+  <!-- ============ 06 FRENADO POR INDUCCIÓN ============ -->
+  <section class="stage" id="p-frenado" role="tabpanel" aria-labelledby="t-frenado" hidden>
+    <div class="viewport"><canvas id="frCanvas" aria-label="Barra que se desliza sobre dos rieles dentro de un campo magnético y se frena sola"></canvas><div class="hint">vista desde arriba · B entra (×)</div></div>
+    <div class="panel">
+      <p class="ask">Se lanza una barra sobre dos rieles unidos por una resistencia, dentro de un campo magnético. <b>¿Por qué se frena sin que nada la toque, y a dónde se va su energía cinética?</b></p>
+      <div class="pair2">
+        <div class="ctrl"><div class="ctrl-top"><label for="frB">Campo &nbsp;B</label><output id="frBo"></output></div><input type="range" id="frB" min="10" max="150" step="1" value="80"></div>
+        <div class="ctrl"><div class="ctrl-top"><label for="frR">Resistencia &nbsp;R</label><output id="frRo"></output></div><input type="range" id="frR" min="1" max="40" step="1" value="5"></div>
+      </div>
+      <div class="pair2">
+        <div class="ctrl"><div class="ctrl-top"><label for="frM">Masa de la barra &nbsp;m</label><output id="frMo"></output></div><input type="range" id="frM" min="1" max="20" step="1" value="5"></div>
+        <div class="ctrl"><div class="ctrl-top"><label for="frV">Rapidez inicial &nbsp;v₀</label><output id="frVo"></output></div><input type="range" id="frV" min="1" max="10" step="1" value="4"></div>
+      </div>
+      <div class="toggle"><button type="button" class="btn" id="frGo">Lanzar la barra</button></div>
+      <div class="readout">
+        <div class="row hero"><div class="k">Rapidez ahora &nbsp;<em>v = v₀ e^(−t/τ)</em></div><div class="v acc" id="frVel">—</div></div>
+        <div class="row"><div class="k">Fem &nbsp;<em>ε = B L v</em> &nbsp;·&nbsp; corriente &nbsp;<em>I = ε / R</em></div><div class="v cy" id="frEI">—</div></div>
+        <div class="row"><div class="k">Fuerza de frenado &nbsp;<em>F = B I L</em></div><div class="v no" id="frF">—</div></div>
+        <div class="row"><div class="k">Constante de tiempo &nbsp;<em>τ = m R / B² L²</em></div><div class="v vi" id="frTau">—</div></div>
+        <div class="row"><div class="k">Energía que ya pasó a la resistencia</div><div class="v or" id="frEn">—</div></div>
+      </div>
+      <p class="note" id="frNote"></p>
+    </div>
+  </section>
+
+  <!-- ============ 07 MOTOR-GENERADOR DEL AUTO ============ -->
+  <section class="stage" id="p-auto" role="tabpanel" aria-labelledby="t-auto" hidden>
+    <div class="viewport"><canvas id="auCanvas" aria-label="Cadena rueda, reducción, motor, inversor y batería con el flujo de energía, y la potencia contra la velocidad"></canvas><div class="hint">abajo: potencia contra velocidad</div></div>
+    <div class="panel">
+      <div class="toggle" role="group" aria-label="Modo">
+        <button type="button" data-au="frenar" aria-pressed="true">Frenar (generador)</button>
+        <button type="button" data-au="acelerar" aria-pressed="false">Acelerar (motor)</button>
+      </div>
+      <p class="ask" id="auAsk"></p>
+      <div class="ctrl"><div class="ctrl-top"><label for="auV">Velocidad del auto</label><output id="auVo"></output></div><input type="range" id="auV" min="0" max="130" step="1" value="90"></div>
+      <div class="pair2">
+        <div class="ctrl"><div class="ctrl-top"><label for="auA" id="auAl">Desaceleración</label><output id="auAo"></output></div><input type="range" id="auA" min="5" max="40" step="1" value="30"></div>
+        <div class="ctrl"><div class="ctrl-top"><label for="auR">R del devanado</label><output id="auRo"></output></div><input type="range" id="auR" min="0" max="100" step="5" value="50"></div>
+      </div>
+      <div class="readout">
+        <div class="row hero"><div class="k">Fem del motor &nbsp;<em>ε = k ω</em></div><div class="v acc" id="auE">—</div></div>
+        <div class="row"><div class="k">Giro &nbsp;<em>ω rueda → ω motor (×9)</em></div><div class="v" id="auW">—</div></div>
+        <div class="row"><div class="k">Par en el motor &nbsp;<em>τ = F r / 9</em> &nbsp;·&nbsp; corriente &nbsp;<em>I = τ / k</em></div><div class="v cy" id="auTI">—</div></div>
+        <div class="row"><div class="k">Potencia mecánica &nbsp;<em>F v = ε I</em></div><div class="v vi" id="auPm">—</div></div>
+        <div class="row"><div class="k">Calor en el devanado &nbsp;<em>I² R</em></div><div class="v no" id="auPl">—</div></div>
+        <div class="row"><div class="k" id="auPnk">Potencia neta</div><div class="v ok" id="auPn">—</div></div>
+      </div>
+      <p class="note" id="auNote"></p>
+    </div>
+  </section>
+
+  <!-- ============ 08 TRANSFORMADOR ============ -->
+  <section class="stage" id="p-transformador" role="tabpanel" aria-labelledby="t-transformador" hidden>
+    <div class="viewport"><canvas id="trCanvas" aria-label="Transformador con núcleo, devanado primario y secundario, y las ondas de voltaje"></canvas><div class="hint" id="trHint">abajo: voltaje del primario y del secundario</div></div>
+    <div class="panel">
+      <p class="ask">El voltaje de la red no sirve igual para todo: la CFE transmite a cientos de kilovolts y tu celular carga a 5 V. <b>¿Cómo se cambia el voltaje sin perder potencia?</b></p>
+      <div class="toggle" role="group" aria-label="Tipo de corriente">
+        <button type="button" data-tr="ca" aria-pressed="true">Corriente alterna</button>
+        <button type="button" data-tr="cd" aria-pressed="false">Corriente directa</button>
+      </div>
+      <div class="ctrl"><div class="ctrl-top"><label for="trVp">Voltaje del primario &nbsp;V<sub>p</sub></label></div>
+        <select id="trVp"><option value="127">127 V (contacto de casa)</option><option value="220">220 V (contacto de estufa o cargador)</option><option value="13200" selected>13 200 V (línea de distribución)</option><option value="400000">400 000 V (línea de transmisión)</option></select>
+      </div>
+      <div class="pair2">
+        <div class="ctrl"><div class="ctrl-top"><label for="trNp">Vueltas primario &nbsp;N<sub>p</sub></label><output id="trNpo"></output></div><input type="range" id="trNp" min="10" max="3000" step="10" value="1200"></div>
+        <div class="ctrl"><div class="ctrl-top"><label for="trNs">Vueltas secundario &nbsp;N<sub>s</sub></label><output id="trNso"></output></div><input type="range" id="trNs" min="1" max="3000" step="1" value="20"></div>
+      </div>
+      <div class="ctrl"><div class="ctrl-top"><label for="trP">Potencia de la carga</label><output id="trPo"></output></div><input type="range" id="trP" min="0" max="400" step="1" value="285"></div>
+      <div class="chips" id="trPresets" role="group" aria-label="Casos">
+        <button type="button" data-p="poste" aria-pressed="false">Poste: 13.2 kV → 220 V</button>
+        <button type="button" data-p="cel" aria-pressed="false">Cargador: 127 V → 5 V</button>
+        <button type="button" data-p="sube" aria-pressed="false">Elevador: 220 V → 400 V</button>
+      </div>
+      <div class="readout">
+        <div class="row hero"><div class="k">Voltaje del secundario &nbsp;<em>V<sub>s</sub> = V<sub>p</sub> N<sub>s</sub> / N<sub>p</sub></em></div><div class="v acc" id="trVs">—</div></div>
+        <div class="row"><div class="k">Relación de vueltas &nbsp;<em>N<sub>p</sub> : N<sub>s</sub></em></div><div class="v" id="trRel">—</div></div>
+        <div class="row"><div class="k">Corriente del secundario &nbsp;<em>I<sub>s</sub> = P / V<sub>s</sub></em></div><div class="v cy" id="trIs">—</div></div>
+        <div class="row"><div class="k">Corriente del primario &nbsp;<em>I<sub>p</sub> = P / V<sub>p</sub></em></div><div class="v vi" id="trIp">—</div></div>
+      </div>
+      <p class="note" id="trNote"></p>
+    </div>
+  </section>
+
+  <!-- ============ EJEMPLOS ============ -->
+  <section class="full" id="p-ejemplos" role="tabpanel" aria-labelledby="t-ejemplos" hidden>
+    <article class="card">
+      <span class="tag">Campo de un alambre</span>
+      <h3>El cable de potencia del auto</h3>
+      <p class="q">Por el cable de la batería pasan 200 A. ¿Qué campo magnético hay a 5 cm? Compáralo con el de la Tierra (unos 50 μT).</p>
+      <details><summary>Ver procedimiento</summary>
+        <ol class="steps">
+          <li>B = μ₀ I / 2πr = (4π × 10⁻⁷)(200) / (2π · 0.05).</li>
+          <li><span class="ans">B = 8.0 × 10⁻⁴ T = 0.80 mT</span></li>
+          <li>Es 16 veces el campo de la Tierra: una brújula cerca del cable apunta a donde manda el cable. Por eso los cables de ida y vuelta van juntos, así sus campos casi se cancelan.</li>
+        </ol>
+      </details>
+    </article>
+    <article class="card">
+      <span class="tag">Solenoide</span>
+      <h3>La bobina de un relevador</h3>
+      <p class="q">Una bobina de 1000 vueltas y 20 cm de largo lleva 2 A. ¿Qué campo hay en su interior?</p>
+      <details><summary>Ver procedimiento</summary>
+        <ol class="steps">
+          <li>Vueltas por metro: n = N / L = 1000 / 0.20 = 5000 m⁻¹.</li>
+          <li>B = μ₀ n I = (4π × 10⁻⁷)(5000)(2). <span class="ans">B = 12.6 mT</span></li>
+          <li>Con un núcleo de hierro el campo se multiplica cientos de veces: así funcionan relevadores, solenoides de arranque y electroimanes.</li>
+        </ol>
+      </details>
+    </article>
+    <article class="card">
+      <span class="tag">Fuerza de Lorentz</span>
+      <h3>Un protón en un campo de 0.5 T</h3>
+      <p class="q">Un protón entra a 10⁶ m/s, perpendicular a un campo de 0.5 T. ¿Radio de su órbita y tiempo que tarda en dar una vuelta? (m = 1.673 × 10⁻²⁷ kg)</p>
+      <details><summary>Ver procedimiento</summary>
+        <ol class="steps">
+          <li>La fuerza q v B es siempre perpendicular a v: hace de fuerza centrípeta. q v B = m v² / r.</li>
+          <li>r = m v / q B = (1.673 × 10⁻²⁷)(10⁶) / (1.602 × 10⁻¹⁹ · 0.5). <span class="ans">r = 2.09 cm</span></li>
+          <li>T = 2π m / q B. <span class="ans">T = 1.31 × 10⁻⁷ s</span> No depende de la rapidez: es el principio del ciclotrón.</li>
+        </ol>
+      </details>
+    </article>
+    <article class="card">
+      <span class="tag">Fuerza de Lorentz</span>
+      <h3>El electrón de 360 V</h3>
+      <p class="q">El electrón acelerado por 360 V de la página de Electricidad (v = 1.13 × 10⁷ m/s) entra a un campo de 1 mT. ¿Qué radio describe?</p>
+      <details><summary>Ver procedimiento</summary>
+        <ol class="steps">
+          <li>r = m v / e B = (9.11 × 10⁻³¹)(1.125 × 10⁷) / (1.602 × 10⁻¹⁹ · 10⁻³).</li>
+          <li><span class="ans">r = 6.4 cm</span></li>
+          <li>Un campo pequeño curva mucho a un electrón porque su masa es diminuta. Así se desviaba el haz en las pantallas de tubo.</li>
+        </ol>
+      </details>
+    </article>
+    <article class="card">
+      <span class="tag">F = B I L</span>
+      <h3>Un conductor del motor</h3>
+      <p class="q">En el motor del auto, un conductor de 15 cm lleva 341 A dentro de un campo de 1 T, perpendicular. ¿Qué fuerza siente?</p>
+      <details><summary>Ver procedimiento</summary>
+        <ol class="steps">
+          <li>F = B I L sen θ = (1)(341)(0.15)(sen 90°).</li>
+          <li><span class="ans">F = 51 N</span></li>
+          <li>Decenas de conductores como este, a unos centímetros del eje, suman el par de 171 N·m que necesita el motor para frenar al auto.</li>
+        </ol>
+      </details>
+    </article>
+    <article class="card">
+      <span class="tag">Ampère · dos alambres</span>
+      <h3>Los cables de ida y vuelta</h3>
+      <p class="q">El cable de ida y el de vuelta llevan 200 A en sentidos opuestos y están a 2 cm. ¿Qué fuerza por metro se hacen, y se atraen o se repelen?</p>
+      <details><summary>Ver procedimiento</summary>
+        <ol class="steps">
+          <li>F / L = μ₀ I₁ I₂ / 2πd = (4π × 10⁻⁷)(200)(200) / (2π · 0.02).</li>
+          <li><span class="ans">F / L = 0.40 N/m</span></li>
+          <li>Corrientes opuestas se repelen; corrientes en el mismo sentido se atraen. En un cortocircuito de miles de amperes esta fuerza puede arrancar los cables de sus soportes.</li>
+        </ol>
+      </details>
+    </article>
+    <article class="card">
+      <span class="tag">Par sobre una espira</span>
+      <h3>Un motor de juguete grande</h3>
+      <p class="q">Una bobina cuadrada de 10 cm de lado y 100 vueltas lleva 10 A en un campo de 0.8 T. ¿Par máximo y par promedio con conmutador?</p>
+      <details><summary>Ver procedimiento</summary>
+        <ol class="steps">
+          <li>A = (0.10)² = 0.01 m². τ_máx = N B I A = (100)(0.8)(10)(0.01). <span class="ans">8.0 N·m</span></li>
+          <li>Con conmutador el par siempre empuja en el mismo sentido y vale τ_máx |sen θ|.</li>
+          <li>Promedio en una vuelta: (2/π) τ_máx. <span class="ans">5.1 N·m</span></li>
+        </ol>
+      </details>
+    </article>
+    <article class="card">
+      <span class="tag">Ley de Faraday</span>
+      <h3>Campo que cambia en una bobina</h3>
+      <p class="q">Una bobina de 200 vueltas y 0.01 m² de área ve subir el campo de 0 a 0.5 T en 0.1 s. ¿Qué fem se induce?</p>
+      <details><summary>Ver procedimiento</summary>
+        <ol class="steps">
+          <li>ΔΦ por vuelta = A ΔB = (0.01)(0.5) = 5 × 10⁻³ Wb.</li>
+          <li>|ε| = N ΔΦ / Δt = (200)(5 × 10⁻³) / 0.1. <span class="ans">ε = 10 V</span></li>
+          <li>Si el campo sube 10 veces más rápido, la fem es 10 veces mayor: importa la rapidez del cambio, no el campo.</li>
+        </ol>
+      </details>
+    </article>
+    <article class="card">
+      <span class="tag">Lenz · frenado</span>
+      <h3>La barra sobre rieles</h3>
+      <p class="q">Una barra de 1 m se mueve a 10 m/s en un campo de 0.5 T sobre rieles unidos por 2 Ω. ¿Fem, corriente, fuerza y potencia?</p>
+      <details><summary>Ver procedimiento</summary>
+        <ol class="steps">
+          <li>ε = B L v = (0.5)(1)(10) = 5 V; I = ε / R = 2.5 A.</li>
+          <li>F = B I L = (0.5)(2.5)(1). <span class="ans">1.25 N en contra del movimiento</span></li>
+          <li>Potencia para mantenerla: F v = 12.5 W, igual a I² R = 12.5 W. La energía mecánica se vuelve eléctrica: eso es un generador.</li>
+        </ol>
+      </details>
+    </article>
+    <article class="card">
+      <span class="tag">Problema integrador · Parte I</span>
+      <h3>El motor-generador a 90 km/h</h3>
+      <p class="q">Ruedas de 0.32 m, reducción 9:1, k = 0.5 V·s/rad y fuerza de frenado de 4800 N. ¿Giro del motor, fem, par, corriente y potencia?</p>
+      <details><summary>Ver procedimiento</summary>
+        <ol class="steps">
+          <li>ω_rueda = 25 / 0.32 = 78.1 rad/s; ω_motor = 9 × 78.1. <span class="ans">703 rad/s ≈ 6710 rpm</span></li>
+          <li>ε = k ω = (0.5)(703). <span class="ans">351.6 V</span></li>
+          <li>Par en el eje de las ruedas: (4800)(0.32) = 1536 N·m; en el motor: 1536 / 9 = 170.7 N·m. I = τ / k = <span class="ans">341 A</span></li>
+          <li>Comprobación: ε I = (351.6)(341.3) = 120 kW = F v = (4800)(25). La misma k sirve para el par y para la fem.</li>
+        </ol>
+      </details>
+    </article>
+    <article class="card">
+      <span class="tag">Transformador</span>
+      <h3>El transformador del poste</h3>
+      <p class="q">Un transformador baja 13 200 V a 220 V y alimenta 5 kW. ¿Relación de vueltas y corrientes en cada lado (ideal)?</p>
+      <details><summary>Ver procedimiento</summary>
+        <ol class="steps">
+          <li>N_p / N_s = V_p / V_s = 13 200 / 220. <span class="ans">60 : 1</span></li>
+          <li>I_s = P / V_s = 5000 / 220 = 22.7 A.</li>
+          <li>I_p = P / V_p = 5000 / 13 200. <span class="ans">0.38 A</span> Por eso la línea puede ser delgada: lo mismo que en Electricidad, más voltaje y menos corriente.</li>
+        </ol>
+      </details>
+    </article>
+  </section>
+
+  <!-- ============ AUTOEVALUACIÓN ============ -->
+  <section class="full" id="p-autoevaluacion" role="tabpanel" aria-labelledby="t-autoevaluacion" hidden>
+    <div class="scorebar"><span id="score">0 de 10 respondidas</span><button class="btn" type="button" id="quizReset" style="flex:none">Reiniciar</button></div>
+  </section>
+
+  <footer>
+    Constantes: μ₀ = 4π × 10⁻⁷ T·m/A, e = 1.602 × 10⁻¹⁹ C, masa del electrón 9.11 × 10⁻³¹ kg, masa del protón 1.673 × 10⁻²⁷ kg, campo de la Tierra ≈ 50 μT. Motor del auto con k = 0.5 V·s/rad (= N·m/A) y reducción 9:1. Anterior: <a href="electricidad.html">Electricidad</a>. Siguiente: <a href="repaso.html">Repaso integrador</a>. <a href="physical.html">Volver a los temas</a>.
+  </footer>
+</div>
+
+<script>
+(function () {
+"use strict";
+var $ = function (id) { return document.getElementById(id); };
+var root = document.documentElement, G = 9.81;
+var REDUCED = false; try { REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+
+/* ---------- tema ---------- */
+var V = {};
+function leerTema() {
+  var cs = getComputedStyle(root);
+  ["bg","panel","panel-2","line","fg","dim","acc","cy","vi","ok","no","or","vp"].forEach(function (k) { V[k] = cs.getPropertyValue("--" + k).trim(); });
+  ["line","acc","cy","vi","ok","no","or"].forEach(function (k) { V[k + "Rgb"] = cs.getPropertyValue("--" + k + "-rgb").trim(); });
+}
+function rgba(k, a) { return "rgba(" + V[k + "Rgb"] + "," + a + ")"; }
+leerTema();
+var bt = $("tema");
+function rotulo() { var c = root.getAttribute("data-tema") === "claro"; bt.setAttribute("aria-label", c ? "Cambiar a modo oscuro" : "Cambiar a modo claro"); }
+rotulo();
+bt.addEventListener("click", function () {
+  var nuevo = root.getAttribute("data-tema") === "claro" ? "oscuro" : "claro";
+  root.setAttribute("data-tema", nuevo);
+  try { localStorage.setItem("banco-tema", nuevo); } catch (e) {}
+});
+
+/* ---------- formato y dibujo ---------- */
+/* redondeo "hacia arriba en el medio" para que 245.25 dé 245.3 y 4.905 dé 4.91 */
+function rnd(x, d) { var p = Math.pow(10, d); return Math.round((x + (x >= 0 ? 1 : -1) * 1e-9) * p) / p; }
+function fx(x, d) { var v = rnd(x, d); if (Object.is(v, -0)) v = 0; return v.toLocaleString("es-MX", { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/,/g, " "); }
+function sg(x, d) { return (rnd(x, d) < 0 ? "−" : "") + fx(Math.abs(x), d); }
+function N(x) { var a = Math.abs(x); return (rnd(x, 1) < 0 ? "−" : "") + fx(a, a >= 1000 ? 0 : 1) + " N"; }
+function A(x) { return sg(x, 2) + " m/s²"; }
+function setup(cv) {
+  var dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !h) return null;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  var c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.fillStyle = V.vp; c.fillRect(0, 0, w, h);
+  return { c: c, w: w, h: h };
+}
+function arrow(c, x1, y1, x2, y2, col, w, dash) {
+  var ang = Math.atan2(y2 - y1, x2 - x1), len = Math.hypot(x2 - x1, y2 - y1), hs = Math.min(12, len * 0.4);
+  if (len < 0.5) return;
+  c.save(); c.strokeStyle = col; c.fillStyle = col; c.lineWidth = w || 2.5; c.setLineDash(dash || []);
+  c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2 - Math.cos(ang) * hs * 0.8, y2 - Math.sin(ang) * hs * 0.8); c.stroke(); c.setLineDash([]);
+  if (len > 2) { c.beginPath(); c.moveTo(x2, y2); c.lineTo(x2 - hs * Math.cos(ang - 0.42), y2 - hs * Math.sin(ang - 0.42)); c.lineTo(x2 - hs * Math.cos(ang + 0.42), y2 - hs * Math.sin(ang + 0.42)); c.closePath(); c.fill(); }
+  c.restore();
+}
+/* flecha desde un ángulo físico (grados, antihorario desde +x) */
+function arrowA(c, x, y, deg, len, col, w, dash) { var r = deg * Math.PI / 180; arrow(c, x, y, x + len * Math.cos(r), y - len * Math.sin(r), col, w, dash); }
+var MONO = "'IBM Plex Mono', ui-monospace, monospace", SANS = "'IBM Plex Sans', system-ui, sans-serif";
+function label(c, txt, x, y, col, opt) {
+  opt = opt || {}; c.font = (opt.w || "600") + " " + (opt.s || 12.5) + "px " + (opt.f || MONO); c.fillStyle = col;
+  c.textAlign = opt.a || "center"; c.textBaseline = opt.b || "middle"; c.fillText(txt, x, y);
+}
+function hatch(c, x, y, w, h) {
+  c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.strokeStyle = V.dim; c.lineWidth = 1; c.globalAlpha = .55;
+  for (var k = -h - w; k < w + h; k += 9) { c.beginPath(); c.moveTo(x + k, y + h); c.lineTo(x + k + h, y); c.stroke(); }
+  c.restore();
+}
+function bind(ids, fn) { ids.forEach(function (id) { $(id).addEventListener("input", fn); }); }
+function press(sel, attr, val) { document.querySelectorAll(sel).forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute(attr) === String(val) ? "true" : "false"); }); }
+function ground(c, W, y) { c.strokeStyle = V.dim; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); hatch(c, 0, y, W, 12); }
+function car(c, x, yb, s, col) {
+  var w = 120 * s, h = 34 * s, r = 11 * s;
+  c.fillStyle = V.panel; c.strokeStyle = col || V.fg; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(x - w / 2, yb - r); c.lineTo(x - w / 2, yb - r - h * 0.55); c.lineTo(x - w * 0.22, yb - r - h * 0.6); c.lineTo(x - w * 0.08, yb - r - h);
+  c.lineTo(x + w * 0.2, yb - r - h); c.lineTo(x + w * 0.34, yb - r - h * 0.55); c.lineTo(x + w / 2, yb - r - h * 0.45); c.lineTo(x + w / 2, yb - r); c.closePath(); c.fill(); c.stroke();
+  [-0.3, 0.3].forEach(function (k) { c.fillStyle = V.line; c.beginPath(); c.arc(x + k * w, yb - r, r, 0, Math.PI * 2); c.fill(); c.strokeStyle = V.fg; c.stroke(); });
+  return { cx: x, cy: yb - r - h * 0.45, top: yb - r - h };
+}
+function box(c, x, y, w, h, col, txt) {
+  c.fillStyle = V.panel; c.strokeStyle = col || V.fg; c.lineWidth = 2; c.fillRect(x - w / 2, y - h / 2, w, h); c.strokeRect(x - w / 2, y - h / 2, w, h);
+  if (txt) label(c, txt, x, y, V.fg, { s: 12 });
+}
+var MU0 = 4e-7 * Math.PI, QE = 1.602e-19, ME = 9.109e-31, MP = 1.673e-27;
+function sci(x, d) {
+  if (x === 0) return "0";
+  var e = Math.floor(Math.log10(Math.abs(x))), m = x / Math.pow(10, e);
+  if (Math.abs(rnd(m, d)) >= 10) { m /= 10; e += 1; }
+  return sg(m, d) + " × 10" + sup(e);
+}
+function sup(n) { var map = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" }; return String(n).split("").map(function (ch) { return map[ch]; }).join(""); }
+function d3(x) { var a = Math.abs(x); return a >= 100 ? 0 : a >= 10 ? 1 : 2; }
+function Tf(b) { var a = Math.abs(b); if (a >= 1) return sg(b, 2) + " T"; if (a >= 1e-3) return sg(b * 1e3, d3(a * 1e3)) + " mT"; if (a >= 1e-6) return sg(b * 1e6, d3(a * 1e6)) + " μT"; if (a === 0) return "0 T"; return sci(b, 2) + " T"; }
+function Lm(r) { var a = Math.abs(r); if (a >= 1) return fx(r, a >= 100 ? 0 : 2) + " m"; if (a >= 0.01) return fx(r * 100, d3(a * 100)) + " cm"; if (a >= 1e-3) return fx(r * 1e3, d3(a * 1e3)) + " mm"; if (a >= 1e-6) return fx(r * 1e6, d3(a * 1e6)) + " μm"; return sci(r, 2) + " m"; }
+function Tm(t) { var a = Math.abs(t); if (a >= 1) return fx(t, 2) + " s"; if (a >= 1e-3) return fx(t * 1e3, d3(a * 1e3)) + " ms"; if (a >= 1e-6) return fx(t * 1e6, d3(a * 1e6)) + " μs"; if (a >= 1e-9) return fx(t * 1e9, d3(a * 1e9)) + " ns"; return sci(t, 2) + " s"; }
+function Nf(f) { var a = Math.abs(f); if (a >= 0.01 || a === 0) return N(f); return sci(f, 2) + " N"; }
+function Amp(i) { var a = Math.abs(i), s = rnd(i, 3) < 0 ? "−" : ""; if (a >= 100) return s + fx(a, 0) + " A"; if (a >= 10) return s + fx(a, 1) + " A"; if (a >= 1) return s + fx(a, 2) + " A"; if (a >= 0.001) return s + fx(a * 1000, a >= 0.01 ? 0 : 1) + " mA"; return "0 A"; }
+function Volt(v, d) { return sg(v, d === undefined ? d3(v) : d) + " V"; }
+function Pw(p) { var a = Math.abs(p), s = rnd(p, 3) < 0 ? "−" : ""; if (a >= 1e6) return s + fx(a / 1e6, 2) + " MW"; if (a >= 1e4) return s + fx(a / 1000, 1) + " kW"; if (a >= 1000) return s + fx(a / 1000, 2) + " kW"; if (a >= 100) return s + fx(a, 0) + " W"; if (a >= 1) return s + fx(a, 1) + " W"; return s + fx(a, 2) + " W"; }
+function Wb(f) { var a = Math.abs(f); if (a >= 1e-3) return sg(f * 1e3, 2) + " mWb"; if (a >= 1e-6) return sg(f * 1e6, d3(a * 1e6)) + " μWb"; return "0 Wb"; }
+function note(id, cls, html) { var n = $(id); n.className = "note" + (cls ? " " + cls : ""); n.innerHTML = html; }
+function rr(c, x, y, w, h, r) { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); }
+function dot(c, x, y, r, col) { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); }
+function niceStep(max, n) { var raw = max / (n || 5), p = Math.pow(10, Math.floor(Math.log10(raw))), r = raw / p; return (r <= 1 ? 1 : r <= 2 ? 2 : r <= 5 ? 5 : 10) * p; }
+/* símbolo de corriente o campo perpendicular a la pantalla: +1 sale (⊙), −1 entra (⊗) */
+function perp(c, x, y, r, s, col, fill) {
+  c.save(); if (fill) { c.fillStyle = fill; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); }
+  c.strokeStyle = col; c.lineWidth = Math.max(1.5, r / 6); c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke();
+  if (s > 0) dot(c, x, y, Math.max(2, r * 0.28), col);
+  else if (s < 0) { var k = r * 0.55; c.beginPath(); c.moveTo(x - k, y - k); c.lineTo(x + k, y + k); c.moveTo(x + k, y - k); c.lineTo(x - k, y + k); c.stroke(); }
+  c.restore();
+}
+function crossField(c, x0, y0, x1, y1, step, alpha) {
+  c.save(); c.strokeStyle = V.dim; c.globalAlpha = alpha === undefined ? .35 : alpha; c.lineWidth = 1.2;
+  for (var x = x0 + step / 2; x < x1; x += step) for (var y = y0 + step / 2; y < y1; y += step) { c.beginPath(); c.moveTo(x - 3.5, y - 3.5); c.lineTo(x + 3.5, y + 3.5); c.moveTo(x + 3.5, y - 3.5); c.lineTo(x - 3.5, y + 3.5); c.stroke(); }
+  c.restore();
+}
+function pole(c, x, y, w, h, P) {
+  var col = P === "N" ? V.no : V.cy;
+  c.fillStyle = col; c.globalAlpha = .18; c.fillRect(x, y, w, h); c.globalAlpha = 1; c.strokeStyle = col; c.lineWidth = 2; c.strokeRect(x, y, w, h);
+  label(c, P, x + w / 2, y + h / 2, col, { s: 18, w: "700" });
+}
+var ANIM = {}, animRaf = 0, animLast = 0;
+function animLoop(ts) {
+  var f = ANIM[cur];
+  if (!f || REDUCED) { animRaf = 0; animLast = 0; return; }
+  var dt = animLast ? Math.min(0.05, (ts - animLast) / 1000) : 0; animLast = ts;
+  f(dt); animRaf = requestAnimationFrame(animLoop);
+}
+function startAnim() { if (!REDUCED && !animRaf && ANIM[cur]) { animLast = 0; animRaf = requestAnimationFrame(animLoop); } }
+
+/* =========================================================
+   01 CAMPO Y AMPÈRE
+   ========================================================= */
+var caMode = "alambre", caP = { x: 0.05, y: 0 }, caDrag = false, CAW = 0.24;
+function caBox() { var cv = $("caCanvas"), W = cv.clientWidth, H = cv.clientHeight; return { W: W, H: H, s: W / CAW }; }
+function drawCa() {
+  var alam = caMode === "alambre";
+  $("caSubA").hidden = !alam; $("caSubS").hidden = alam; $("caHint").textContent = alam ? "arrastra el punto P" : "corte lateral del solenoide";
+  press("[data-ca]", "data-ca", caMode);
+  var S = setup($("caCanvas")); if (!S) return; var c = S.c, W = S.w, H = S.h;
+  if (alam) {
+    var I = +$("caI").value, s = W / CAW, cx = W / 2, cy = H / 2;
+    var r = Math.max(0.004, Math.hypot(caP.x, caP.y)), B = MU0 * Math.abs(I) / (2 * Math.PI * r), sgn = I > 0 ? 1 : I < 0 ? -1 : 0;
+    $("caIo").textContent = sg(I, 0) + " A";
+    $("caAsk").innerHTML = "Por el cable de la batería pasan 200 A. <b>¿Qué campo hay a 5 cm, y cómo cambia si te alejas al doble?</b>";
+    $("caBk").innerHTML = "Campo en P &nbsp;<em>B = μ₀ I / 2πr</em>"; $("caB").textContent = Tf(B);
+    $("caR1k").innerHTML = "Distancia al alambre &nbsp;<em>r</em>"; $("caR1").textContent = Lm(r);
+    $("caR2k").innerHTML = "Ley de Ampère &nbsp;<em>B · 2πr = μ₀ I</em>"; $("caR2").textContent = sci(B * 2 * Math.PI * r, 2) + " T·m";
+    $("caR3").textContent = B < 1e-9 ? "—" : "× " + fx(B / 50e-6, B / 50e-6 >= 10 ? 0 : 1);
+    /* círculos de campo */
+    c.strokeStyle = V.line; c.lineWidth = 1;
+    for (var rc = 0.02; rc <= 0.16; rc += 0.02) { c.beginPath(); c.arc(cx, cy, rc * s, 0, Math.PI * 2); c.stroke(); }
+    /* flechitas del campo */
+    var st = 34;
+    if (sgn) for (var gx = st / 2; gx < W; gx += st) for (var gy = st / 2; gy < H; gy += st) {
+      var mx = (gx - cx) / s, my = -(gy - cy) / s, rg = Math.hypot(mx, my); if (rg < 0.012) continue;
+      var tx = -my / rg * sgn, ty = mx / rg * sgn, al = Math.min(1, 0.15 + 0.85 * (0.02 / rg) * Math.abs(I) / 200);
+      c.globalAlpha = al; arrow(c, gx - tx * 7, gy + ty * 7, gx + tx * 7, gy - ty * 7, V.cy, 1.5); c.globalAlpha = 1;
+    }
+    /* trayectoria de Ampère */
+    c.setLineDash([5, 4]); c.strokeStyle = V.vi; c.lineWidth = 1.5; c.beginPath(); c.arc(cx, cy, r * s, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
+    /* alambre */
+    perp(c, cx, cy, 13, sgn, V.acc, V.panel);
+    label(c, "I = " + sg(I, 0) + " A", cx, cy + 28, V.acc, { s: 12 });
+    /* punto P y su vector */
+    var px = cx + caP.x * s, py = cy - caP.y * s;
+    if (sgn) { var tx2 = -caP.y / r * sgn, ty2 = caP.x / r * sgn, len = Math.max(14, Math.min(110, 60 * Math.sqrt(B / 1e-3))); arrow(c, px, py, px + tx2 * len, py - ty2 * len, V.acc, 3); }
+    dot(c, px, py, 7, V.fg); label(c, "P", px + (caP.x >= 0 ? 14 : -14), py + 14, V.fg, { s: 13 });
+    label(c, Tf(B), px + (caP.x >= 0 ? 14 : -14), py - 16, V.acc, { s: 12.5, a: caP.x >= 0 ? "left" : "right" });
+    /* escala */
+    c.strokeStyle = V.dim; c.lineWidth = 2; c.beginPath(); c.moveTo(16, H - 34); c.lineTo(16 + 0.02 * s, H - 34); c.stroke();
+    label(c, "2 cm", 16 + 0.01 * s, H - 46, V.dim, { s: 11, w: "500" });
+    note("caNote", "", sgn ? "<b>Regla de la mano derecha:</b> pulgar en el sentido de la corriente; los dedos doblados dan el sentido del campo. Aquí la corriente " + (sgn > 0 ? "sale de la pantalla y el campo gira en sentido antihorario." : "entra en la pantalla y el campo gira en sentido horario.") + " Al doble de distancia el campo es la mitad, porque B · 2πr siempre vale μ₀ I." : "<b>Sin corriente no hay campo.</b> El campo magnético lo producen las cargas en movimiento.");
+  } else {
+    var Nv = +$("caN").value, L = +$("caL").value / 100, Is = +$("caIs").value / 10, n = Nv / L, Bs = MU0 * n * Is;
+    $("caNo").textContent = fx(Nv, 0); $("caLo").textContent = fx(L * 100, 0) + " cm"; $("caIso").textContent = fx(Is, 1) + " A";
+    $("caAsk").innerHTML = "Enrollar el alambre junta los campos de cada vuelta. <b>¿De qué depende el campo dentro de una bobina, y por qué casi no depende de su diámetro?</b>";
+    $("caBk").innerHTML = "Campo adentro &nbsp;<em>B = μ₀ N I / L</em>"; $("caB").textContent = Tf(Bs);
+    $("caR1k").innerHTML = "Vueltas por metro &nbsp;<em>n = N / L</em>"; $("caR1").textContent = fx(n, 0) + " m⁻¹";
+    $("caR2k").innerHTML = "Ley de Ampère &nbsp;<em>B L = μ₀ N I</em>"; $("caR2").textContent = sci(Bs * L, 2) + " T·m";
+    $("caR3").textContent = Bs < 1e-9 ? "—" : "× " + fx(Bs / 50e-6, 0);
+    var len2 = (0.25 + 0.6 * L / 0.5) * W, x0 = W / 2 - len2 / 2, x1 = W / 2 + len2 / 2, yt = H * 0.32, yb = H * 0.68, cyc = H / 2;
+    var al2 = Math.min(1, 0.25 + 0.75 * Bs / 0.03);
+    /* líneas de campo */
+    c.globalAlpha = al2;
+    [-0.6, -0.3, 0, 0.3, 0.6].forEach(function (f) { var y = cyc + f * (yb - yt) / 2; arrow(c, x0 - 18, y, x1 + 18, y, V.cy, 2); });
+    c.strokeStyle = V.cy; c.lineWidth = 1.4;
+    [1, 2].forEach(function (k) {
+      var ex = 26 * k + 10, ey = (yb - yt) * (0.32 + 0.22 * k);
+      c.beginPath(); c.moveTo(x1 + 18, cyc - 0.6 * (yb - yt) / 2 * (k === 1 ? 0.5 : 1)); c.bezierCurveTo(x1 + 18 + ex * 2, cyc - ey, W / 2 + len2 * 0.1, Math.max(8, yt - ey * 0.6), W / 2, Math.max(8, yt - ey * 0.6)); c.bezierCurveTo(W / 2 - len2 * 0.1, Math.max(8, yt - ey * 0.6), x0 - 18 - ex * 2, cyc - ey, x0 - 18, cyc - 0.6 * (yb - yt) / 2 * (k === 1 ? 0.5 : 1)); c.stroke();
+      c.beginPath(); c.moveTo(x1 + 18, cyc + 0.6 * (yb - yt) / 2 * (k === 1 ? 0.5 : 1)); c.bezierCurveTo(x1 + 18 + ex * 2, cyc + ey, W / 2 + len2 * 0.1, Math.min(H - 8, yb + ey * 0.6), W / 2, Math.min(H - 8, yb + ey * 0.6)); c.bezierCurveTo(W / 2 - len2 * 0.1, Math.min(H - 8, yb + ey * 0.6), x0 - 18 - ex * 2, cyc + ey, x0 - 18, cyc + 0.6 * (yb - yt) / 2 * (k === 1 ? 0.5 : 1)); c.stroke();
+      arrow(c, W / 2 + 6, Math.max(8, yt - ey * 0.6), W / 2 - 6, Math.max(8, yt - ey * 0.6), V.cy, 1.4);
+      arrow(c, W / 2 + 6, Math.min(H - 8, yb + ey * 0.6), W / 2 - 6, Math.min(H - 8, yb + ey * 0.6), V.cy, 1.4);
+    });
+    c.globalAlpha = 1;
+    /* espiras */
+    var cnt = Math.max(5, Math.min(30, Math.round(Nv / 50 * (len2 / W)))), dx = len2 / cnt, rr2 = Math.min(9, dx * 0.4);
+    for (var k = 0; k < cnt; k++) { var xx = x0 + dx * (k + 0.5); perp(c, xx, yt, rr2, Is > 0 ? 1 : 0, V.acc, V.panel); perp(c, xx, yb, rr2, Is > 0 ? -1 : 0, V.acc, V.panel); }
+    label(c, "S", x0 - 34, cyc, V.cy, { s: 17, w: "700" }); label(c, "N", x1 + 34, cyc, V.no, { s: 17, w: "700" });
+    label(c, "B = " + Tf(Bs), W / 2, cyc - (yb - yt) * 0.15 - 2, V.fg, { s: 13 });
+    label(c, "⊙ arriba sale · ⊗ abajo entra", W / 2, H - 16, V.dim, { s: 11, w: "500" });
+    note("caNote", "", "<b>Dentro de la bobina el campo es casi uniforme</b> y sólo depende de las vueltas por metro y de la corriente. Con un núcleo de hierro se multiplica cientos de veces: así funcionan relevadores, el solenoide del marcha y los electroimanes. La bobina se comporta como un imán con polo N donde salen las líneas.");
+  }
+}
+document.querySelectorAll("[data-ca]").forEach(function (b) { b.addEventListener("click", function () { caMode = b.dataset.ca; drawCa(); }); });
+bind(["caI", "caN", "caL", "caIs"], drawCa);
+(function () {
+  var cv = $("caCanvas");
+  function pos(e) { var b = cv.getBoundingClientRect(), s = b.width / CAW; return { x: (e.clientX - b.left - b.width / 2) / s, y: -(e.clientY - b.top - b.height / 2) / s, hw: b.height / s / 2 }; }
+  cv.addEventListener("pointerdown", function (e) { if (caMode !== "alambre") return; var p = pos(e); caDrag = true; try { cv.setPointerCapture(e.pointerId); } catch (er) {} mv(p); });
+  cv.addEventListener("pointermove", function (e) { if (caDrag) mv(pos(e)); });
+  cv.addEventListener("pointerup", function () { caDrag = false; });
+  cv.addEventListener("pointercancel", function () { caDrag = false; });
+  function mv(p) {
+    var x = Math.max(-CAW / 2 + 0.006, Math.min(CAW / 2 - 0.006, p.x)), y = Math.max(-p.hw + 0.008, Math.min(p.hw - 0.008, p.y)), r = Math.hypot(x, y);
+    if (r < 0.006) { x = 0.006; y = 0; }
+    caP = { x: x, y: y }; drawCa();
+  }
+})();
+
+/* =========================================================
+   02 FUERZA SOBRE UNA CARGA
+   ========================================================= */
+var loPart = "p", loV = 1e6, loB = 0.5, loAng = 0;
+function loFromSl() { loV = Math.pow(10, 4 + +$("loV").value / 60); loB = Math.pow(10, -4 + +$("loB").value / 50); }
+function loToSl() { $("loV").value = Math.round(60 * (Math.log10(loV) - 4)); $("loB").value = Math.round(50 * (Math.log10(loB) + 4)); }
+function drawLo() {
+  var m = loPart === "e" ? ME : MP, q = loPart === "e" ? -QE : QE, r = m * loV / (QE * loB), F = QE * loV * loB, T = 2 * Math.PI * m / (QE * loB);
+  press("[data-lo]", "data-lo", loPart);
+  $("loVo").textContent = sci(loV, 2) + " m/s"; $("loBo").textContent = Tf(loB);
+  $("loR").textContent = Lm(r); $("loF").textContent = Nf(F); $("loT").textContent = Tm(T);
+  $("loSen").textContent = q > 0 ? "antihorario" : "horario";
+  var pr = loPart === "p" && Math.abs(loV - 1e6) < 1 && Math.abs(loB - 0.5) < 1e-9 ? "prot" : loPart === "e" && Math.abs(loV - 1.125e7) < 1e3 && Math.abs(loB - 1e-3) < 1e-9 ? "e360" : "";
+  press("#loPresets button", "data-p", pr);
+  note("loNote", "", "<b>La fuerza siempre es perpendicular a la velocidad:</b> cambia la dirección pero no la rapidez, así que el campo no hace trabajo. Doble de rapidez da doble radio; doble de campo, la mitad. " + (loPart === "e" ? "El electrón tiene 1836 veces menos masa que el protón: con los mismos v y B su círculo es 1836 veces más chico y gira al revés." : "El periodo no depende de la rapidez: en eso se basa el ciclotrón."));
+  var S = setup($("loCanvas")); if (!S) return; var c = S.c, W = S.w, H = S.h, cx = W / 2, cy = H / 2;
+  var cand = [], e10 = Math.floor(Math.log10(r / 4)) - 1; for (var k = 0; k < 4; k++) [1, 2, 5].forEach(function (f) { cand.push(f * Math.pow(10, e10 + k)); });
+  var g = cand.filter(function (x) { return x >= r / 4.2; })[0], cell = 38, R = r / g * cell;
+  crossField(c, 0, 0, W, H, cell, .3);
+  label(c, "cuadrícula: " + Lm(g), 12, 16, V.dim, { a: "left", s: 11, w: "500" });
+  label(c, "B = " + Tf(loB) + " entrando", W - 12, 16, V.dim, { a: "right", s: 11, w: "500" });
+  c.setLineDash([5, 4]); c.strokeStyle = V.line; c.lineWidth = 1.6; c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
+  dot(c, cx, cy, 3, V.dim);
+  c.strokeStyle = V.dim; c.lineWidth = 1; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + R, cy); c.stroke(); label(c, "r = " + Lm(r), cx + R / 2, cy - 11, V.fg, { s: 12 });
+  var s = q > 0 ? 1 : -1, px = cx + R * Math.cos(loAng), py = cy - R * Math.sin(loAng);
+  var tx = -Math.sin(loAng) * s, ty = Math.cos(loAng) * s, col = loPart === "e" ? V.cy : V.or;
+  arrow(c, px, py, px + tx * 58, py - ty * 58, V.acc, 3); label(c, "v", px + tx * 70, py - ty * 70, V.acc, { s: 13 });
+  arrow(c, px, py, px + (cx - px) / R * 48, py + (cy - py) / R * 48, V.no, 3); label(c, "F", px + (cx - px) / R * 60, py + (cy - py) / R * 60, V.no, { s: 13 });
+  dot(c, px, py, 8, col); label(c, q > 0 ? "+" : "−", px, py, V.vp, { s: 12, w: "700" });
+}
+ANIM.lorentz = function (dt) { loAng += (loPart === "e" ? -1 : 1) * dt * 2 * Math.PI / 3.2; drawLo(); };
+document.querySelectorAll("[data-lo]").forEach(function (b) { b.addEventListener("click", function () { loPart = b.dataset.lo; drawLo(); }); });
+bind(["loV", "loB"], function () { loFromSl(); drawLo(); });
+document.querySelectorAll("#loPresets button").forEach(function (b) { b.addEventListener("click", function () {
+  if (b.dataset.p === "prot") { loPart = "p"; loV = 1e6; loB = 0.5; } else { loPart = "e"; loV = 1.125e7; loB = 1e-3; }
+  loToSl(); drawLo(); }); });
+
+/* =========================================================
+   03 FUERZA SOBRE UN CONDUCTOR
+   ========================================================= */
+var coMode = "iman";
+function drawCo() {
+  var iman = coMode === "iman";
+  $("coSubI").hidden = !iman; $("coSubD").hidden = iman; press("[data-co]", "data-co", coMode);
+  var S = setup($("coCanvas")); if (!S) return; var c = S.c, W = S.w, H = S.h, cx = W / 2, cy = H / 2;
+  if (iman) {
+    var B = +$("coB").value / 100, I = +$("coI").value, L = +$("coL").value / 100, th = +$("coT").value, F = B * I * L * Math.sin(th * Math.PI / 180);
+    $("coBo").textContent = fx(B, 2) + " T"; $("coIo").textContent = fx(I, 0) + " A"; $("coLo").textContent = fx(L * 100, 0) + " cm"; $("coTo").textContent = fx(th, 0) + "°";
+    $("coHint").textContent = "⊗ la fuerza entra en la pantalla";
+    $("coAsk").innerHTML = "Un conductor del motor del auto lleva 341 A dentro de un campo de 1 T. <b>¿Qué fuerza siente, y qué pasa si el alambre se alinea con el campo?</b>";
+    $("coFk").innerHTML = "Fuerza &nbsp;<em>F = B I L sen θ</em>"; $("coF").textContent = N(F);
+    $("coR1k").innerHTML = "Campo perpendicular al alambre &nbsp;<em>B sen θ</em>"; $("coR1").textContent = Tf(B * Math.sin(th * Math.PI / 180));
+    $("coR2k").innerHTML = "Equivale al peso de"; $("coR2").textContent = fx(F / G, 1) + " kg";
+    var pw = Math.min(110, W * 0.16), gx0 = pw + 16, gx1 = W - pw - 16, ph = H * 0.62, py = cy - ph / 2;
+    pole(c, 16, py, pw, ph, "N"); pole(c, W - pw - 16, py, pw, ph, "S");
+    var al = 0.25 + 0.75 * B / 1.5; c.globalAlpha = al;
+    for (var k = 0; k < 7; k++) { var y = py + ph * (k + 0.5) / 7; arrow(c, gx0 + 4, y, gx1 - 4, y, V.cy, 1.6); }
+    c.globalAlpha = 1;
+    var hl = (gx1 - gx0) * 0.42 * (0.35 + 0.65 * L / 0.3), r = th * Math.PI / 180, ux = Math.cos(r), uy = Math.sin(r);
+    c.strokeStyle = V.panel; c.lineWidth = 11; c.beginPath(); c.moveTo(cx - ux * hl, cy + uy * hl); c.lineTo(cx + ux * hl, cy - uy * hl); c.stroke();
+    c.strokeStyle = V.acc; c.lineWidth = 5; c.beginPath(); c.moveTo(cx - ux * hl, cy + uy * hl); c.lineTo(cx + ux * hl, cy - uy * hl); c.stroke();
+    if (I > 0) arrow(c, cx + ux * hl * 0.35, cy - uy * hl * 0.35, cx + ux * hl * 0.85, cy - uy * hl * 0.85, V.fg, 2.5);
+    label(c, "I", cx + ux * hl + 14 * Math.cos(r + 0.4), cy - uy * hl - 14 * Math.sin(r + 0.4), V.acc, { s: 14 });
+    if (th > 3 && th < 177) { c.strokeStyle = V.dim; c.lineWidth = 1.2; c.beginPath(); c.arc(cx, cy, 34, -r, 0); c.stroke(); label(c, "θ = " + fx(th, 0) + "°", cx + 40, cy + 14, V.dim, { a: "left", s: 11.5, w: "500" }); }
+    var fr = 6 + 26 * Math.sqrt(Math.min(1, F / 180));
+    var fside = th > 90 ? -1 : 1;
+    if (F > 0.05) { perp(c, cx, cy, fr, -1, V.no, V.panel); label(c, "F = " + N(F), cx + fside * (fr + 12), cy - fr - 8, V.no, { s: 13, a: fside > 0 ? "left" : "right" }); }
+    else label(c, "F = 0", cx + 14, cy - 16, V.dim, { s: 13, a: "left" });
+    label(c, "B →", gx1 - 8, py - 12, V.cy, { a: "right", s: 12 });
+    note("coNote", F > 0.05 ? "" : "good", F > 0.05 ? "<b>Mano derecha:</b> dedos en el sentido de la corriente, dóblalos hacia B; el pulgar da la fuerza. Aquí entra en la pantalla. La fuerza es máxima con el alambre perpendicular al campo y cero si va paralelo: sólo cuenta la parte del campo perpendicular, B sen θ." : "<b>Alambre paralelo al campo: no hay fuerza.</b> Por eso en un motor los conductores se colocan perpendiculares al campo de los imanes.");
+  } else {
+    var I1 = +$("coI1").value, I2 = +$("coI2").value, d = +$("coD").value / 1000, FL = MU0 * I1 * I2 / (2 * Math.PI * d), B12 = MU0 * Math.abs(I1) / (2 * Math.PI * d);
+    $("coI1o").textContent = sg(I1, 0) + " A"; $("coI2o").textContent = sg(I2, 0) + " A"; $("coDo").textContent = Lm(d);
+    $("coHint").textContent = "+ hacia arriba · − hacia abajo";
+    $("coAsk").innerHTML = "El cable de ida y el de vuelta de la batería van juntos, con corrientes opuestas. <b>¿Se atraen o se repelen, y con qué fuerza?</b>";
+    $("coFk").innerHTML = "Fuerza por metro &nbsp;<em>F/L = μ₀ I₁ I₂ / 2πd</em>"; $("coF").textContent = fx(Math.abs(FL), Math.abs(FL) >= 10 ? 1 : 2) + " N/m";
+    $("coR1k").innerHTML = "Campo del alambre 1 en el 2 &nbsp;<em>μ₀ I₁ / 2πd</em>"; $("coR1").textContent = Tf(B12);
+    $("coR2k").innerHTML = "Interacción"; $("coR2").textContent = FL > 0 ? "se atraen" : FL < 0 ? "se repelen" : "ninguna";
+    var dpx = 40 + (W * 0.55 - 40) * (d - 0.005) / 0.095, xa = cx - dpx / 2, xb = cx + dpx / 2, y0 = 36, y1 = H - 36;
+    [[xa, I1], [xb, I2]].forEach(function (w, i) {
+      c.strokeStyle = V.acc; c.lineWidth = 6; c.beginPath(); c.moveTo(w[0], y0); c.lineTo(w[0], y1); c.stroke();
+      if (w[1]) arrow(c, w[0], cy + (w[1] > 0 ? 30 : -30), w[0], cy + (w[1] > 0 ? -30 : 30), V.fg, 2.5);
+      label(c, "I" + (i ? "₂" : "₁") + " = " + sg(w[1], 0) + " A", w[0] + (i ? 14 : -14), y0 + 4, V.acc, { a: i ? "left" : "right", s: 12 });
+    });
+    /* campo de 1 alrededor de 2 */
+    if (I1) { var s1 = I1 > 0 ? -1 : 1; [0.25, 0.5, 0.75].forEach(function (f) { perp(c, xb, y0 + (y1 - y0) * f + 26, 7, s1, V.cy); }); label(c, "B₁", xb + 16, y0 + (y1 - y0) * 0.25 + 26, V.cy, { a: "left", s: 12 }); }
+    var mag = Math.min(1, Math.abs(FL) / 2), len = 14 + 70 * Math.sqrt(mag);
+    if (FL !== 0) {
+      var dir = FL > 0 ? 1 : -1;
+      [0.38, 0.62].forEach(function (f) { var y = y0 + (y1 - y0) * f; arrow(c, xa, y, xa + dir * len, y, V.no, 3); arrow(c, xb, y, xb - dir * len, y, V.no, 3); });
+      label(c, FL > 0 ? "se atraen" : "se repelen", cx, H - 16, V.no, { s: 12.5 });
+    }
+    note("coNote", "", "<b>Cada alambre está en el campo del otro.</b> Corrientes en el mismo sentido se atraen; opuestas se repelen. Con 1 A en cada uno, a 1 m, la fuerza es exactamente 2 × 10⁻⁷ N por metro: así se definía el ampere.");
+  }
+}
+document.querySelectorAll("[data-co]").forEach(function (b) { b.addEventListener("click", function () { coMode = b.dataset.co; drawCo(); }); });
+bind(["coB", "coI", "coL", "coT", "coI1", "coI2", "coD"], drawCo);
+
+/* =========================================================
+   04 MOTOR Y GENERADOR
+   ========================================================= */
+var moMode = "motor", moTh = 1.2, moT = 0;
+function moVals() {
+  var Nn = +$("moN").value, B = +$("moB").value / 100, a = +$("moA").value / 100, A = a * a, I = +$("moI").value, rpm = +$("moW").value, w = rpm * 2 * Math.PI / 60, k = Nn * B * A;
+  return { N: Nn, B: B, a: a, A: A, I: I, rpm: rpm, w: w, k: k, com: $("moCom").checked };
+}
+function drawMo() {
+  var o = moVals(), mot = moMode === "motor", sn = Math.sin(moTh), f = o.com ? Math.abs(sn) : sn;
+  press("[data-mo]", "data-mo", moMode); $("moIc").hidden = !mot; $("moWc").hidden = mot;
+  $("moNo").textContent = fx(o.N, 0); $("moBo").textContent = fx(o.B, 2) + " T"; $("moAo").textContent = fx(o.a * 100, 0) + " cm"; $("moIo").textContent = fx(o.I, 0) + " A"; $("moWo").textContent = fx(o.rpm, 0) + " rpm";
+  $("moK").textContent = fx(o.k, 3) + " N·m/A";
+  var top = mot ? o.k * o.I : o.k * o.w;
+  if (mot) {
+    $("moAsk").innerHTML = "Las fuerzas F = B I L sobre los dos lados de la espira apuntan en sentidos opuestos y la hacen girar. <b>¿Por qué un motor necesita conmutador para seguir girando?</b>";
+    $("moHk").innerHTML = "Par máximo &nbsp;<em>τ = N B I A</em>"; $("moH").textContent = fx(top, 2) + " N·m";
+    $("moR1k").innerHTML = "Par en este instante &nbsp;<em>τ_máx " + (o.com ? "|sen θ|" : "sen θ") + "</em>"; $("moR1").textContent = sg(top * f, 2) + " N·m";
+    $("moR2k").innerHTML = "Par promedio en una vuelta"; $("moR2").textContent = o.com ? fx(top * 2 / Math.PI, 2) + " N·m" : "0 (sólo se mece)";
+    note("moNote", o.com ? "" : "hot", o.com ? "<b>El conmutador invierte la corriente cada media vuelta</b>, justo cuando el par iba a cambiar de sentido; así siempre empuja hacia el mismo lado. Fíjate en k = N B A: el par es τ = k I. En el auto, k = 0.5 N·m/A." : "<b>Sin conmutador el par cambia de signo cada media vuelta:</b> la espira se mece alrededor de la posición en que su normal apunta como B y no da vueltas. Los motores de CA lo resuelven alternando la corriente.");
+  } else {
+    $("moAsk").innerHTML = "Ahora algo externo hace girar la espira, por ejemplo las ruedas del auto. <b>¿Cuánto voltaje aparece y de qué depende?</b>";
+    $("moHk").innerHTML = "Fem máxima &nbsp;<em>ε = N B A ω</em>"; $("moH").textContent = Volt(top);
+    $("moR1k").innerHTML = "Fem en este instante &nbsp;<em>ε_máx " + (o.com ? "|sen θ|" : "sen θ") + "</em>"; $("moR1").textContent = Volt(top * f);
+    if (o.com) { $("moR2k").innerHTML = "Fem promedio &nbsp;<em>(2/π) ε_máx</em>"; $("moR2").textContent = Volt(top * 2 / Math.PI); }
+    else { $("moR2k").innerHTML = "Frecuencia de la alterna &nbsp;<em>f = rpm / 60</em>"; $("moR2").textContent = fx(o.rpm / 60, 0) + " Hz"; }
+    note("moNote", "good", "<b>Es la misma máquina girada desde afuera.</b> La fem es ε = k ω con la misma k = N B A que daba el par: un motor que gira rápido genera mucho voltaje. Sin conmutador sale corriente alterna (así es un alternador); con conmutador sale directa pulsante.");
+  }
+  var S = setup($("moCanvas")); if (!S) return; var c = S.c, W = S.w, H = S.h;
+  var hTop = H * 0.56, cx = W / 2, cy = hTop / 2 + 6, pw = Math.min(90, W * 0.13), ph = hTop * 0.78;
+  pole(c, 14, cy - ph / 2, pw, ph, "N"); pole(c, W - pw - 14, cy - ph / 2, pw, ph, "S");
+  c.globalAlpha = .35; for (var k = 0; k < 5; k++) { var y = cy - ph / 2 + ph * (k + 0.5) / 5; arrow(c, pw + 22, y, W - pw - 22, y, V.cy, 1.4); } c.globalAlpha = 1;
+  var R = Math.min(hTop * 0.36, (W - 2 * pw) * 0.3), e1 = { x: cx - R * Math.sin(moTh), y: cy - R * Math.cos(moTh) }, e2 = { x: cx + R * Math.sin(moTh), y: cy + R * Math.cos(moTh) };
+  c.strokeStyle = V.fg; c.lineWidth = 3; c.beginPath(); c.moveTo(e1.x, e1.y); c.lineTo(e2.x, e2.y); c.stroke();
+  /* normal */
+  arrow(c, cx, cy, cx + Math.cos(moTh) * R * 0.55, cy - Math.sin(moTh) * R * 0.55, V.vi, 1.6, [4, 3]);
+  label(c, "n", cx + Math.cos(moTh) * R * 0.7, cy - Math.sin(moTh) * R * 0.7, V.vi, { s: 12 });
+  var cs = o.com ? (sn >= 0 ? 1 : -1) : 1, mag = mot ? (o.I > 0 ? 1 : 0) : (o.rpm > 0 ? 1 : 0);
+  if (!mot) cs = o.com ? 1 : (sn >= 0 ? 1 : -1);
+  var s1 = mag ? cs : 0;
+  if (!mot && Math.abs(sn) < 0.05) s1 = 0;
+  perp(c, e1.x, e1.y, 11, s1, V.acc, V.panel); perp(c, e2.x, e2.y, 11, -s1, V.acc, V.panel);
+  if (mot && mag && Math.abs(sn) > 0.02) { var fl = 40; arrow(c, e1.x, e1.y - 14 * s1, e1.x, e1.y - (14 + fl) * s1, V.no, 2.6); arrow(c, e2.x, e2.y + 14 * s1, e2.x, e2.y + (14 + fl) * s1, V.no, 2.6); }
+  if (!mot && o.rpm > 0) { var vx = -Math.cos(moTh), vy = Math.sin(moTh); arrow(c, e1.x, e1.y, e1.x + vx * 34, e1.y + vy * 34, V.ok, 2.2); arrow(c, e2.x, e2.y, e2.x - vx * 34, e2.y - vy * 34, V.ok, 2.2); }
+  dot(c, cx, cy, 4, V.dim);
+  label(c, mot ? "rojo: F sobre cada lado" : "verde: velocidad de cada lado", 12, hTop + 2, V.dim, { a: "left", b: "bottom", s: 11, w: "500" });
+  /* gráfica */
+  var x0 = 56, x1 = W - 18, gy0 = H - 44, gy1 = hTop + 22, mid = o.com ? gy0 : (gy0 + gy1) / 2, amp = o.com ? gy0 - gy1 : (gy0 - gy1) / 2;
+  c.strokeStyle = V.line; c.lineWidth = 1; c.font = "10.5px " + MONO; c.fillStyle = V.dim; c.textAlign = "center"; c.textBaseline = "top";
+  for (var d = 0; d <= 360; d += 90) { var px = x0 + d / 360 * (x1 - x0); c.beginPath(); c.moveTo(px, gy0); c.lineTo(px, gy1); c.stroke(); c.fillText(d + "°", px, gy0 + 5); }
+  c.strokeStyle = V.dim; c.beginPath(); c.moveTo(x0, mid); c.lineTo(x1, mid); c.moveTo(x0, gy1); c.lineTo(x0, gy0); c.stroke();
+  label(c, (mot ? "τ" : "ε") + " máx", x0 - 6, gy1, V.dim, { a: "right", s: 10.5, w: "500" }); label(c, "0", x0 - 6, mid, V.dim, { a: "right", s: 10.5, w: "500" });
+  label(c, "θ", x1, gy0 + 18, V.dim, { a: "right", s: 11, w: "500" });
+  c.strokeStyle = mot ? V.acc : V.ok; c.lineWidth = 2.5; c.beginPath();
+  for (var i = 0; i <= 180; i++) { var t = i / 180 * 2 * Math.PI, fv = o.com ? Math.abs(Math.sin(t)) : Math.sin(t), X = x0 + i / 180 * (x1 - x0), Y = mid - fv * amp; if (i) c.lineTo(X, Y); else c.moveTo(X, Y); }
+  c.stroke();
+  if (o.com) { var ya = mid - 2 / Math.PI * amp; c.setLineDash([5, 4]); c.strokeStyle = V.vi; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x0, ya); c.lineTo(x1, ya); c.stroke(); c.setLineDash([]); label(c, "promedio", x1 - 4, ya - 9, V.vi, { a: "right", s: 10.5, w: "500" }); }
+  var thd = ((moTh % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI), mx = x0 + thd / (2 * Math.PI) * (x1 - x0), my = mid - (o.com ? Math.abs(Math.sin(thd)) : Math.sin(thd)) * amp;
+  dot(c, mx, my, 5.5, V.fg);
+}
+ANIM.motor = function (dt) {
+  var o = moVals();
+  if (moMode === "motor") {
+    if (o.com) { if (o.I > 0) moTh -= dt * 2 * Math.PI * 0.35; }
+    else { moT += dt; moTh = o.I > 0 ? 0.9 * Math.sin(moT * 2.4) : moTh; }
+  } else moTh += dt * 2 * Math.PI * 0.4 * (o.rpm / 3600);
+  drawMo();
+};
+document.querySelectorAll("[data-mo]").forEach(function (b) { b.addEventListener("click", function () { moMode = b.dataset.mo; drawMo(); }); });
+bind(["moN", "moB", "moA", "moI", "moW"], drawMo); $("moCom").addEventListener("change", drawMo);
+
+/* =========================================================
+   05 FARADAY Y LENZ
+   ========================================================= */
+var faMove = true, faPol = "N", faT = 0.6, faClock = 0, faHist = [], FA_A = 0.03, FA_AR = Math.PI * 0.03 * 0.03, FA_B0 = 0.4, FA_XC = 0.07, FA_XA = 0.05;
+function faB(x) { return FA_B0 / Math.pow(1 + (x / FA_A) * (x / FA_A), 1.5); }
+function faDB(x) { return -3 * FA_B0 * x / (FA_A * FA_A) / Math.pow(1 + (x / FA_A) * (x / FA_A), 2.5); }
+function faState(t) {
+  var f = +$("faF").value / 10, Nn = +$("faN").value, w = 2 * Math.PI * f, sp = faPol === "N" ? 1 : -1;
+  var x = FA_XC + FA_XA * Math.cos(w * t), vx = faMove ? -FA_XA * w * Math.sin(w * t) : 0;
+  var phi = sp * faB(x) * FA_AR, emf = -Nn * FA_AR * sp * faDB(x) * vx;
+  return { x: x, vx: vx, phi: phi, emf: emf };
+}
+function faMaxE() { var f = +$("faF").value / 10, w = 2 * Math.PI * f, Nn = +$("faN").value, mx = 0; for (var i = 0; i < 400; i++) { var t = i / 400 / f, x = FA_XC + FA_XA * Math.cos(w * t), vx = -FA_XA * w * Math.sin(w * t); mx = Math.max(mx, Math.abs(Nn * FA_AR * faDB(x) * vx)); } return mx; }
+function drawFa() {
+  var st = faState(faT), em = faMaxE(), phiMax = FA_B0 / Math.pow(1 + Math.pow((FA_XC - FA_XA) / FA_A, 2), 1.5) * FA_AR;
+  press("[data-fa]", "data-fa", faMove ? "mover" : "quieto"); press("[data-fp]", "data-fp", faPol);
+  $("faFo").textContent = fx(+$("faF").value / 10, 1) + " Hz"; $("faNo").textContent = fx(+$("faN").value, 0);
+  $("faE").textContent = Volt(st.emf, 3); $("faPhi").textContent = Wb(st.phi); $("faMax").textContent = Volt(em, 2);
+  var moving = faMove && Math.abs(st.vx) > 1e-4, near = st.vx < 0;
+  $("faMov").textContent = !moving ? "quieto" : near ? "se acerca" : "se aleja";
+  var pIn = !moving ? "—" : (near ? faPol : (faPol === "N" ? "S" : "N"));
+  $("faPolo").textContent = pIn === "—" ? "ninguno" : pIn + (near ? " (repele al imán)" : " (lo atrae)");
+  if (!faMove) note("faNote", "", "<b>Sin cambio de flujo no hay fem,</b> aunque el imán esté muy cerca y el flujo sea grande. La ley de Faraday habla del cambio: ε = −N dΦ/dt.");
+  else note("faNote", "good", "<b>Ley de Lenz:</b> la corriente inducida crea un polo que se opone al cambio. Si el imán se acerca, la bobina lo repele; si se aleja, lo atrae. Para mover el imán hay que hacer trabajo, y ese trabajo es la energía eléctrica que aparece. Así frena el motor del auto al regenerar.");
+  var S = setup($("faCanvas")); if (!S) return; var c = S.c, W = S.w, H = S.h, hTop = H * 0.55, cy = hTop / 2 + 6;
+  var coilX = W * (W < 520 ? 0.56 : 0.62), s = (coilX - 40) / 0.15, cr = Math.min(hTop * 0.34, 70), mlen = Math.min(150, W * 0.22), mh = Math.min(46, cr * 0.8);
+  var mxR = coilX - st.x * s, mxL = mxR - mlen, far = faPol === "N" ? "S" : "N";
+  c.fillStyle = faPol === "N" ? V.no : V.cy; c.globalAlpha = .22; c.fillRect(mxL + mlen / 2, cy - mh / 2, mlen / 2, mh); c.globalAlpha = 1;
+  c.fillStyle = far === "N" ? V.no : V.cy; c.globalAlpha = .22; c.fillRect(mxL, cy - mh / 2, mlen / 2, mh); c.globalAlpha = 1;
+  c.strokeStyle = V.fg; c.lineWidth = 2; c.strokeRect(mxL, cy - mh / 2, mlen, mh);
+  label(c, faPol, mxR - mlen / 4, cy, faPol === "N" ? V.no : V.cy, { s: 17, w: "700" }); label(c, far, mxL + mlen / 4, cy, far === "N" ? V.no : V.cy, { s: 17, w: "700" });
+  if (moving) arrow(c, mxL + mlen / 2 + (near ? -14 : 14), cy - mh / 2 - 16, mxL + mlen / 2 + (near ? 22 : -22), cy - mh / 2 - 16, V.acc, 2.4);
+  /* campo del imán hacia la bobina */
+  var sp = faPol === "N" ? 1 : -1; c.globalAlpha = .5;
+  [-0.3, 0, 0.3].forEach(function (f2) { var y = cy + f2 * mh; if (sp > 0) arrow(c, mxR + 6, y, Math.min(coilX + 30, mxR + 70), y, V.cy, 1.4); else arrow(c, Math.min(coilX + 30, mxR + 70), y, mxR + 6, y, V.cy, 1.4); });
+  c.globalAlpha = 1;
+  /* bobina */
+  var nl = 7, sx = 9, ie = st.emf, up = ie > 0;
+  for (var k = 0; k < nl; k++) {
+    var x = coilX + k * sx; c.strokeStyle = V.acc; c.lineWidth = 2.2;
+    c.beginPath(); c.ellipse(x, cy, cr * 0.28, cr, 0, Math.PI / 2, Math.PI * 1.5); c.stroke();
+    c.globalAlpha = .4; c.beginPath(); c.ellipse(x, cy, cr * 0.28, cr, 0, -Math.PI / 2, Math.PI / 2); c.stroke(); c.globalAlpha = 1;
+  }
+  if (moving && Math.abs(ie) > em * 0.04) {
+    var xa = coilX - cr * 0.28; for (var j = -1; j <= 1; j += 2) { var yy = cy + j * cr * 0.35; arrow(c, xa, yy + (up ? 9 : -9), xa, yy + (up ? -9 : 9), V.or, 2.4); }
+    label(c, pIn, coilX - cr * 0.28 - 22, cy, pIn === "N" ? V.no : V.cy, { s: 16, w: "700" });
+  }
+  /* galvanómetro */
+  var nar = W < 520, gx = nar ? W - 34 : W - 64, gy = nar ? 40 : cy + 6, gr = nar ? 24 : 40, ang = Math.max(-1, Math.min(1, em > 0 ? st.emf / em : 0)) * 1.0;
+  c.strokeStyle = V.line; c.lineWidth = 1.5; c.beginPath(); c.arc(gx, gy, gr, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
+  c.strokeStyle = V.dim; c.beginPath(); c.moveTo(gx, gy - gr - 3); c.lineTo(gx, gy - gr + 5); c.stroke();
+  c.strokeStyle = V.or; c.lineWidth = 2.5; c.beginPath(); c.moveTo(gx, gy); c.lineTo(gx + Math.sin(ang) * gr * 0.95, gy - Math.cos(ang) * gr * 0.95); c.stroke(); dot(c, gx, gy, 4, V.or);
+  if (!nar) label(c, "voltímetro", gx, gy + 16, V.dim, { s: 10.5, w: "500" });
+  if (!nar) { c.strokeStyle = V.dim; c.lineWidth = 1.2; c.beginPath(); c.moveTo(coilX + (nl - 1) * sx, cy - cr); c.lineTo(coilX + (nl - 1) * sx + 14, cy - cr - 14); c.lineTo(gx, cy - cr - 14); c.lineTo(gx, gy - gr - 4); c.stroke(); }
+  /* gráfica */
+  var x0 = 40, x1 = W - 16, gy0 = H - 44, gy1 = hTop + 22, mid = (gy0 + gy1) / 2, amp = (gy0 - gy1) / 2 - 4;
+  c.strokeStyle = V.line; c.lineWidth = 1; c.beginPath(); c.moveTo(x0, mid); c.lineTo(x1, mid); c.moveTo(x0, gy1); c.lineTo(x0, gy0); c.stroke();
+  label(c, "Φ", x0 - 10, gy1 + 6, V.cy, { s: 12 }); label(c, "ε", x0 - 10, gy1 + 22, V.acc, { s: 12 });
+  label(c, "hace 4 s", x0 + 2, gy0 + 12, V.dim, { a: "left", s: 10.5, w: "500" }); label(c, "ahora", x1, gy0 + 12, V.dim, { a: "right", s: 10.5, w: "500" });
+  var now = REDUCED ? faT : faClock;
+  var pts = REDUCED ? (function () { var a = []; for (var i = 0; i <= 160; i++) { var tt = faT - 4 + i / 40, s2 = faState(tt); a.push({ t: tt, phi: s2.phi, e: s2.emf }); } return a; })() : faHist;
+  [["phi", V.cy, phiMax], ["e", V.acc, em || 1]].forEach(function (sr) {
+    c.strokeStyle = sr[1]; c.lineWidth = 2.2; c.beginPath(); var first = true;
+    pts.forEach(function (p) { var X = x1 - (now - p.t) / 4 * (x1 - x0); if (X < x0) return; var Y = mid - p[sr[0]] / sr[2] * amp; if (first) { c.moveTo(X, Y); first = false; } else c.lineTo(X, Y); });
+    c.stroke();
+  });
+}
+ANIM.faraday = function (dt) {
+  if (faMove) faT += dt;
+  faClock += dt;
+  var s2 = faState(faT); faHist.push({ t: faClock, phi: s2.phi, e: s2.emf });
+  while (faHist.length && faHist[0].t < faClock - 4.2) faHist.shift();
+  drawFa();
+};
+function faFill() { faHist = []; for (var i = 0; i <= 168; i++) { var dtb = 4.2 - i / 40, s2 = faState(faMove ? faT - dtb : faT); faHist.push({ t: faClock - dtb, phi: s2.phi, e: s2.emf }); } }
+document.querySelectorAll("[data-fa]").forEach(function (b) { b.addEventListener("click", function () { faMove = b.dataset.fa === "mover"; drawFa(); }); });
+document.querySelectorAll("[data-fp]").forEach(function (b) { b.addEventListener("click", function () { faPol = b.dataset.fp; faFill(); drawFa(); }); });
+bind(["faF", "faN"], function () { faFill(); drawFa(); });
+
+/* =========================================================
+   06 FRENADO POR INDUCCIÓN
+   ========================================================= */
+var FR_L = 0.5, frT = 0, frRun = true;
+function frVals() { var B = +$("frB").value / 100, R = +$("frR").value / 10, m = +$("frM").value / 10, v0 = +$("frV").value; return { B: B, R: R, m: m, v0: v0, tau: m * R / (B * B * FR_L * FR_L) }; }
+function drawFr() {
+  var o = frVals(), v = o.v0 * Math.exp(-frT / o.tau), x = o.v0 * o.tau * (1 - Math.exp(-frT / o.tau)), emf = o.B * FR_L * v, I = emf / o.R, F = o.B * I * FR_L, Ed = 0.5 * o.m * (o.v0 * o.v0 - v * v), K0 = 0.5 * o.m * o.v0 * o.v0;
+  $("frBo").textContent = fx(o.B, 2) + " T"; $("frRo").textContent = fx(o.R, 1) + " Ω"; $("frMo").textContent = fx(o.m, 1) + " kg"; $("frVo").textContent = fx(o.v0, 0) + " m/s";
+  $("frVel").textContent = fx(v, 2) + " m/s"; $("frEI").textContent = Volt(emf, 2) + " · " + Amp(I); $("frF").textContent = fx(F, 2) + " N";
+  $("frTau").textContent = fx(o.tau, 2) + " s"; $("frEn").textContent = fx(Ed, 2) + " J de " + fx(K0, 2) + " J";
+  note("frNote", "good", "<b>La barra es un generador:</b> al moverse aparece ε = B L v, circula corriente y el campo empuja a esa corriente hacia atrás (Lenz). La energía cinética termina como calor en la resistencia. Si en lugar de la resistencia estuviera la batería del auto, esa energía se guardaría: eso es el frenado regenerativo. Más campo frena mucho más rápido, porque τ va con 1/B².");
+  var S = setup($("frCanvas")); if (!S) return; var c = S.c, W = S.w, H = S.h;
+  var yT = H * 0.12, yB = H * 0.46, xL = 70, xR = W - 20, xmax = o.v0 * o.tau * 1.08, rx = xL + 40 + (xR - xL - 60) * x / xmax;
+  crossField(c, xL, yT, xR, yB, 30, .3);
+  c.strokeStyle = V.dim; c.lineWidth = 4; c.beginPath(); c.moveTo(xL, yT); c.lineTo(xR, yT); c.moveTo(xL, yB); c.lineTo(xR, yB); c.stroke();
+  resistor(c, xL, yT, xL, yB, V.or, 2.5); label(c, "R", xL - 22, (yT + yB) / 2, V.or, { s: 13 });
+  c.strokeStyle = V.acc; c.lineWidth = 8; c.beginPath(); c.moveTo(rx, yT - 10); c.lineTo(rx, yB + 10); c.stroke();
+  label(c, "L = 0.5 m", rx + 8, yB + 18, V.dim, { a: "left", s: 11, w: "500" });
+  if (v > 0.01) {
+    arrow(c, rx + 8, (yT + yB) / 2 - 16, rx + 8 + 18 + 50 * v / o.v0, (yT + yB) / 2 - 16, V.acc, 2.6); label(c, "v", rx + 30 + 50 * v / o.v0, (yT + yB) / 2 - 30, V.acc, { s: 12 });
+    arrow(c, rx - 8, (yT + yB) / 2 + 16, rx - 8 - 18 - 50 * v / o.v0, (yT + yB) / 2 + 16, V.no, 2.6); label(c, "F", rx - 30 - 50 * v / o.v0, (yT + yB) / 2 + 30, V.no, { s: 12 });
+    var al = Math.max(.25, v / o.v0); c.globalAlpha = al;
+    arrow(c, rx, yB - 12, rx, yT + 12 + (yB - yT) * 0.55, V.cy, 2.2);
+    arrow(c, (rx + xL) / 2 + 20, yT, (rx + xL) / 2 - 20, yT, V.cy, 2.2);
+    arrow(c, (rx + xL) / 2 - 20, yB, (rx + xL) / 2 + 20, yB, V.cy, 2.2);
+    c.globalAlpha = 1; label(c, "I", (rx + xL) / 2, yT - 12, V.cy, { s: 12 });
+  }
+  /* gráfica v(t) */
+  var x0 = 56, x1 = W - 20, gy0 = H - 50, gy1 = yB + 46, tmax = 5 * o.tau;
+  axesTicks(c, x0, gy0, x1, gy1, tmax, o.v0, "t [s]", "v [m/s]", function (k) { return fx(k, tmax < 5 ? 1 : 0); }, function (k) { return fx(k, 0); });
+  c.strokeStyle = V.acc; c.lineWidth = 2.5; c.beginPath();
+  for (var i = 0; i <= 120; i++) { var t = i / 120 * tmax, X = x0 + t / tmax * (x1 - x0), Y = gy0 - Math.exp(-t / o.tau) * (gy0 - gy1); if (i) c.lineTo(X, Y); else c.moveTo(X, Y); }
+  c.stroke();
+  var tX = x0 + Math.min(frT, tmax) / tmax * (x1 - x0); c.setLineDash([4, 3]); c.strokeStyle = V.vi; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x0 + o.tau / tmax * (x1 - x0), gy0); c.lineTo(x0 + o.tau / tmax * (x1 - x0), gy0 - Math.exp(-1) * (gy0 - gy1)); c.stroke(); c.setLineDash([]);
+  label(c, "τ", x0 + o.tau / tmax * (x1 - x0) + 8, gy0 - 10, V.vi, { s: 12 });
+  dot(c, tX, gy0 - v / o.v0 * (gy0 - gy1), 5.5, V.fg);
+}
+function resistor(c, x1, y1, x2, y2, col, lw) {
+  var L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L, nx = -uy, ny = ux, zl = Math.min(56, L * 0.6), a = (L - zl) / 2, n = 6, amp = 7;
+  c.strokeStyle = V.fg; c.lineWidth = 2; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x1 + ux * a, y1 + uy * a); c.moveTo(x1 + ux * (a + zl), y1 + uy * (a + zl)); c.lineTo(x2, y2); c.stroke();
+  c.strokeStyle = col || V.fg; c.lineWidth = lw || 2; c.beginPath(); c.moveTo(x1 + ux * a, y1 + uy * a);
+  for (var i = 1; i <= n; i++) { var t = a + zl * (i - 0.5) / n, s = i % 2 ? 1 : -1; c.lineTo(x1 + ux * t + nx * amp * s, y1 + uy * t + ny * amp * s); }
+  c.lineTo(x1 + ux * (a + zl), y1 + uy * (a + zl)); c.stroke();
+}
+function axesTicks(c, x0, y0, x1, y1, xmax, ymax, xlab, ylab, xfmt, yfmt) {
+  c.strokeStyle = V.line; c.lineWidth = 1; c.font = "10.5px " + MONO; c.fillStyle = V.dim;
+  var sx = niceStep(xmax, 5), sy = niceStep(ymax, 4), k;
+  c.textAlign = "center"; c.textBaseline = "top";
+  for (k = 0; k <= xmax + 1e-9; k += sx) { var px = x0 + k / xmax * (x1 - x0); c.beginPath(); c.moveTo(px, y0); c.lineTo(px, y1); c.stroke(); c.fillText(xfmt ? xfmt(k) : fx(k, 0), px, y0 + 5); }
+  c.textAlign = "right"; c.textBaseline = "middle";
+  for (k = 0; k <= ymax + 1e-9; k += sy) { var py = y0 - k / ymax * (y0 - y1); c.beginPath(); c.moveTo(x0, py); c.lineTo(x1, py); c.stroke(); c.fillText(yfmt ? yfmt(k) : fx(k, 0), x0 - 6, py); }
+  c.strokeStyle = V.dim; c.beginPath(); c.moveTo(x0, y1); c.lineTo(x0, y0); c.lineTo(x1, y0); c.stroke();
+  label(c, xlab, x1, y0 + 20, V.dim, { a: "right", b: "top", s: 11, w: "500" });
+  label(c, ylab, x0 + 6, y1 - 2, V.dim, { a: "left", b: "bottom", s: 11, w: "500" });
+}
+ANIM.frenado = function (dt) { var o = frVals(); if (frT < 5 * o.tau) frT += dt; drawFr(); };
+bind(["frB", "frR", "frM", "frV"], function () { frT = 0; drawFr(); startAnim(); });
+$("frGo").addEventListener("click", function () { frT = 0; drawFr(); startAnim(); });
+
+/* =========================================================
+   07 MOTOR-GENERADOR DEL AUTO
+   ========================================================= */
+var auMode = "frenar", AU = { m: 1600, r: 0.32, G: 9, k: 0.5, Vb: 360 };
+function auCalc(vkmh) {
+  var a = +$("auA").value / 10, Rw = +$("auR").value / 1000, v = vkmh / 3.6, F = AU.m * a, wr = v / AU.r, wm = AU.G * wr, e = AU.k * wm, tm = F * AU.r / AU.G, I = tm / AU.k, Pm = F * v, Pl = I * I * Rw;
+  return { a: a, Rw: Rw, v: v, F: F, wr: wr, wm: wm, e: e, tm: tm, I: I, Pm: Pm, Pl: Pl, Pn: auMode === "frenar" ? Pm - Pl : Pm + Pl };
+}
+function drawAu() {
+  var vk = +$("auV").value, o = auCalc(vk), fr = auMode === "frenar", v360 = AU.Vb / AU.k / AU.G * AU.r * 3.6, vcut = o.Pl / o.F * 3.6;
+  press("[data-au]", "data-au", auMode);
+  $("auVo").textContent = fx(vk, 0) + " km/h"; $("auAl").textContent = fr ? "Desaceleración" : "Aceleración"; $("auAo").textContent = fx(o.a, 1) + " m/s²"; $("auRo").textContent = fx(o.Rw * 1000, 0) + " mΩ";
+  $("auAsk").innerHTML = fr ? "A 90 km/h el conductor frena a 3 m/s² sólo con el motor. <b>¿Cuánto voltaje genera el motor, qué corriente circula y cuánta potencia se recupera?</b>" : "Ahora la batería impulsa al auto. <b>¿Por qué un motor que gira rápido pide menos corriente por cada watt que entrega?</b>";
+  $("auE").textContent = Volt(o.e, 1);
+  $("auW").textContent = fx(o.wr, 1) + " → " + fx(o.wm, 0) + " rad/s (" + fx(o.wm * 60 / (2 * Math.PI), 0) + " rpm)";
+  $("auTI").textContent = fx(o.tm, 1) + " N·m · " + Amp(o.I);
+  $("auPm").textContent = Pw(o.Pm); $("auPl").textContent = Pw(o.Pl);
+  $("auPnk").innerHTML = fr ? "Potencia neta hacia la batería &nbsp;<em>F v − I² R</em>" : "Potencia que pide a la batería &nbsp;<em>F v + I² R</em>";
+  $("auPn").textContent = Pw(o.Pn); $("auPn").className = "v " + (fr ? (o.Pn > 0 ? "ok" : "no") : "or");
+  if (fr) {
+    if (o.Pn <= 0) note("auNote", "hot", "<b>A " + fx(vk, 0) + " km/h regenerar ya no recupera nada:</b> la potencia F v = " + Pw(o.Pm) + " no alcanza ni para el calor del devanado (" + Pw(o.Pl) + "). Por debajo de unos " + fx(vcut, 1) + " km/h los frenos de fricción terminan de detener el auto.");
+    else note("auNote", o.e >= AU.Vb ? "good" : "", "<b>El par y la fem usan la misma k:</b> τ = k I y ε = k ω, así que ε I = τ ω = F v. " + (o.e >= AU.Vb ? "La fem ya supera los 360 V de la batería." : "La fem (" + Volt(o.e, 0) + ") es menor que los 360 V de la batería: el inversor eleva el voltaje para poder cargarla. Llega a 360 V a unos " + fx(v360, 0) + " km/h.") + " Al bajar la velocidad la potencia F v cae y, con ella, lo que se recupera.");
+  } else note("auNote", "", "<b>Como motor, la batería empuja corriente contra la fem.</b> La corriente depende sólo del par (I = τ / k); la velocidad la pone la fem. Por eso a alta velocidad cada amper entrega más potencia: P = ε I.");
+  var S = setup($("auCanvas")); if (!S) return; var c = S.c, W = S.w, H = S.h, hTop = H * 0.44, cy = hTop * 0.5;
+  var names = [["Batería", "360 V"], ["Inversor", fr ? "eleva V" : "CD → CA"], ["Motor", Volt(o.e, 0)], ["Reducción", "9 : 1"], ["Rueda", fx(o.wr, 1) + " rad/s"]];
+  var n = names.length, bw = Math.min(104, (W - 30) / n - 18), gap = (W - 20 - n * bw) / (n - 1), bh = 54;
+  var xs = names.map(function (nm, i) { return 10 + bw / 2 + i * (bw + gap); });
+  var lw = Math.max(1.5, Math.min(14, o.Pn / 12000));
+  for (var i = 0; i < n - 1; i++) {
+    var xa = xs[i] + bw / 2 + 3, xb = xs[i + 1] - bw / 2 - 3;
+    if (o.Pm > 1) { if (fr) arrow(c, xb, cy, xa, cy, i < 2 && o.Pn <= 0 ? V.no : V.ok, i < 2 ? Math.max(1.5, Math.min(14, Math.abs(o.Pn) / 12000)) : Math.max(1.5, Math.min(14, o.Pm / 12000))); else arrow(c, xa, cy, xb, cy, V.or, i < 2 ? lw : Math.max(1.5, Math.min(14, o.Pm / 12000))); }
+  }
+  names.forEach(function (nm, i) {
+    var x = xs[i]; c.fillStyle = V.panel; c.strokeStyle = i === 2 ? V.acc : V.line; c.lineWidth = i === 2 ? 2.2 : 1.5;
+    if (i === 4) { c.beginPath(); c.arc(x, cy, bh * 0.62, 0, Math.PI * 2); c.fill(); c.stroke(); }
+    else { rr(c, x - bw / 2, cy - bh / 2, bw, bh, 8); c.fill(); c.stroke(); }
+    label(c, nm[0], x, cy - 9, V.fg, { s: W < 520 ? 10.5 : 12, f: SANS }); label(c, nm[1], x, cy + 10, i === 2 ? V.acc : V.dim, { s: W < 520 ? 10 : 11, w: "500" });
+  });
+  if (W >= 520) label(c, fr ? "la energía fluye de la rueda a la batería" : "la energía fluye de la batería a la rueda", W / 2, hTop - 8, V.dim, { s: 11, w: "500" });
+  /* medidor de fem contra 360 V */
+  var gx0 = xs[2] - bw / 2, gw = bw, gy = cy + bh / 2 + 14, emax = 450;
+  c.fillStyle = V.panel; c.fillRect(gx0, gy, gw, 7); c.fillStyle = o.e >= AU.Vb ? V.ok : V.acc; c.fillRect(gx0, gy, gw * Math.min(1, o.e / emax), 7);
+  c.strokeStyle = V.cy; c.lineWidth = 2; c.beginPath(); c.moveTo(gx0 + gw * AU.Vb / emax, gy - 4); c.lineTo(gx0 + gw * AU.Vb / emax, gy + 11); c.stroke();
+  label(c, "360 V", gx0 + gw * AU.Vb / emax, gy + 21, V.cy, { s: 10, w: "500" });
+  /* gráfica de potencia */
+  var x0 = 64, x1 = W - 18, y0 = H - 46, y1 = hTop + 26, Fm = o.F, vmax = 130, pmx = Fm * vmax / 3.6 + (fr ? 0 : o.Pl), pmn = fr ? -o.Pl : 0;
+  var X = function (k) { return x0 + k / vmax * (x1 - x0); }, Y = function (p) { return y0 - (p - pmn) / (pmx - pmn) * (y0 - y1); };
+  c.strokeStyle = V.line; c.lineWidth = 1; c.font = "10.5px " + MONO; c.fillStyle = V.dim; c.textAlign = "center"; c.textBaseline = "top";
+  for (var kv = 0; kv <= vmax; kv += 20) { c.beginPath(); c.moveTo(X(kv), y0); c.lineTo(X(kv), y1); c.stroke(); c.fillText(kv, X(kv), y0 + 5); }
+  var sp = niceStep(pmx - pmn, 4); c.textAlign = "right"; c.textBaseline = "middle";
+  for (var p = Math.ceil(pmn / sp) * sp; p <= pmx + 1e-6; p += sp) { c.beginPath(); c.moveTo(x0, Y(p)); c.lineTo(x1, Y(p)); c.stroke(); c.fillText(fx(p / 1000, 0), x0 - 6, Y(p)); }
+  c.strokeStyle = V.dim; c.beginPath(); c.moveTo(x0, Y(0)); c.lineTo(x1, Y(0)); c.moveTo(x0, y1); c.lineTo(x0, y0); c.stroke();
+  label(c, "km/h", x1, y0 + 20, V.dim, { a: "right", b: "top", s: 11, w: "500" }); label(c, "potencia [kW]", x0 + 6, y1 - 4, V.dim, { a: "left", b: "bottom", s: 11, w: "500" });
+  if (fr && vcut > 0) { c.fillStyle = rgba("no", .1); c.fillRect(x0, y1, X(Math.min(vmax, vcut)) - x0, y0 - y1); }
+  if (v360 <= vmax) { c.setLineDash([4, 3]); c.strokeStyle = V.cy; c.lineWidth = 1.3; c.beginPath(); c.moveTo(X(v360), y0); c.lineTo(X(v360), y1); c.stroke(); c.setLineDash([]); label(c, "ε = 360 V", X(v360) - 4, y1 + 8, V.cy, { a: "right", s: 10.5, w: "500" }); }
+  c.strokeStyle = V.vi; c.lineWidth = 2.2; c.beginPath(); c.moveTo(X(0), Y(0)); c.lineTo(X(vmax), Y(Fm * vmax / 3.6)); c.stroke();
+  c.strokeStyle = fr ? V.ok : V.or; c.lineWidth = 2.6; c.beginPath(); c.moveTo(X(0), Y(fr ? -o.Pl : o.Pl)); c.lineTo(X(vmax), Y(Fm * vmax / 3.6 + (fr ? -o.Pl : o.Pl))); c.stroke();
+  dot(c, X(vk), Y(o.Pn), 6, V.fg);
+  label(c, "F v", X(vmax * 0.5), Y(Fm * vmax * 0.5 / 3.6) + (fr ? -14 : 16), V.vi, { a: "right", s: 11 });
+  label(c, W < 520 ? (fr ? "neta" : "pedida") : fr ? "neta a la batería" : "pedida a la batería", X(vmax * 0.8) + 6, Y(Fm * vmax * 0.8 / 3.6 + (fr ? -o.Pl : o.Pl)) + (fr ? 14 : -14), fr ? V.ok : V.or, { a: "left", s: 11 });
+}
+document.querySelectorAll("[data-au]").forEach(function (b) { b.addEventListener("click", function () { auMode = b.dataset.au; drawAu(); }); });
+bind(["auV", "auA", "auR"], drawAu);
+
+/* =========================================================
+   08 TRANSFORMADOR
+   ========================================================= */
+var trAC = true, trPv = 5000, trPh = 0;
+function trPfromSl() { trPv = Math.pow(10, +$("trP").value / 100); }
+function drawTr() {
+  var Vp = +$("trVp").value, Np = +$("trNp").value, Ns = +$("trNs").value, Vs = trAC ? Vp * Ns / Np : 0, P = trAC ? trPv : 0;
+  press("[data-tr]", "data-tr", trAC ? "ca" : "cd");
+  $("trNpo").textContent = fx(Np, 0); $("trNso").textContent = fx(Ns, 0); $("trPo").textContent = Pw(trPv);
+  $("trVs").textContent = trAC ? Volt(Vs) : "0 V";
+  $("trRel").textContent = Np >= Ns ? fx(Np / Ns, Np / Ns >= 100 ? 0 : 1) + " : 1" : "1 : " + fx(Ns / Np, Ns / Np >= 100 ? 0 : 1);
+  $("trIs").textContent = trAC ? Amp(P / Vs) : "0 A"; $("trIp").textContent = trAC ? Amp(P / Vp) : "muy grande";
+  var pr = Vp === 13200 && Np === 1200 && Ns === 20 && trPv === 5000 ? "poste" : Vp === 127 && Np === 1270 && Ns === 50 && trPv === 10 ? "cel" : Vp === 220 && Np === 110 && Ns === 200 && trPv === 7200 ? "sube" : "";
+  press("#trPresets button", "data-p", pr);
+  if (!trAC) note("trNote", "hot", "<b>Con corriente directa no funciona:</b> el flujo en el núcleo no cambia y el secundario da 0 V (ley de Faraday). El primario se comporta como un alambre enrollado: la corriente sólo la limita su resistencia, se calienta y se quema. Por eso la red eléctrica es de corriente alterna.");
+  else note("trNote", Ns < Np ? "" : "good", "<b>" + (Ns < Np ? "Reductor" : Ns > Np ? "Elevador" : "Relación 1:1") + ":</b> el mismo flujo alterno atraviesa las dos bobinas, así que cada vuelta tiene la misma fem; el voltaje se reparte según las vueltas. Si no hay pérdidas, V_p I_p = V_s I_s: lo que se gana en voltaje se pierde en corriente. Un transformador real aprovecha 95 a 99 %.");
+  var S = setup($("trCanvas")); if (!S) return; var c = S.c, W = S.w, H = S.h, hTop = H * 0.6;
+  var trN = W < 520, cx = W / 2, cw = Math.min(W * (trN ? 0.62 : 0.5), 300), ch = hTop * (trN ? 0.58 : 0.7), cy = hTop / 2 + 4, t = Math.max(22, cw * 0.12), xl = cx - cw / 2, xr = cx + cw / 2, yt = cy - ch / 2, yb = cy + ch / 2;
+  c.fillStyle = rgba("line", .9); c.fillRect(xl, yt, cw, ch); c.fillStyle = V.vp; c.fillRect(xl + t, yt + t, cw - 2 * t, ch - 2 * t);
+  c.strokeStyle = V.dim; c.lineWidth = 1; c.strokeRect(xl, yt, cw, ch); c.strokeRect(xl + t, yt + t, cw - 2 * t, ch - 2 * t);
+  /* flujo */
+  var fs = trAC ? Math.sin(trPh) : 1, mag = Math.abs(fs);
+  if (mag > 0.08) { c.globalAlpha = 0.3 + 0.7 * mag; var d = fs > 0 ? 1 : -1, yc = yt + t / 2, ybc = yb - t / 2;
+    arrow(c, cx - 24 * d, yc, cx + 24 * d, yc, V.vi, 2.4); arrow(c, cx + 24 * d, ybc, cx - 24 * d, ybc, V.vi, 2.4);
+    arrow(c, xr - t / 2, cy - 22 * d, xr - t / 2, cy + 22 * d, V.vi, 2.4); arrow(c, xl + t / 2, cy + 22 * d, xl + t / 2, cy - 22 * d, V.vi, 2.4); c.globalAlpha = 1; }
+  label(c, "Φ", cx, yt + t / 2 - 16, V.vi, { s: 12 });
+  function coil(x, Nn, col) { var nd = Math.max(3, Math.min(14, Math.round(2 + 3.2 * Math.log10(Nn)))), h = ch * 0.62, y0 = cy - h / 2; c.strokeStyle = col; c.lineWidth = 2.6; for (var k = 0; k < nd; k++) { var y = y0 + h * (k + 0.5) / nd; c.beginPath(); c.ellipse(x, y, t * 0.85, 4, 0, 0, Math.PI * 2); c.stroke(); } return { top: y0, bot: y0 + h }; }
+  var cp = coil(xl + t / 2, Np, V.acc), cs = coil(xr - t / 2, Ns, V.cy);
+  if (!trN) { c.strokeStyle = V.acc; c.lineWidth = 2; c.beginPath(); c.moveTo(xl - t * 0.4, cp.top + 4); c.lineTo(xl - 34, cp.top + 4); c.moveTo(xl - t * 0.4, cp.bot - 4); c.lineTo(xl - 34, cp.bot - 4); c.stroke();
+  c.strokeStyle = V.cy; c.beginPath(); c.moveTo(xr + t * 0.4, cs.top + 4); c.lineTo(xr + 34, cs.top + 4); c.moveTo(xr + t * 0.4, cs.bot - 4); c.lineTo(xr + 34, cs.bot - 4); c.stroke(); }
+  if (trN) { label(c, "Np " + fx(Np, 0) + " · " + Volt(Vp), xl, yb + 13, V.acc, { a: "left", s: 11 }); label(c, "Ns " + fx(Ns, 0) + " · " + (trAC ? Volt(Vs) : "0 V"), xr, yb + 27, V.cy, { a: "right", s: 11 }); }
+  else { label(c, "Np = " + fx(Np, 0), xl - 38, cy - 10, V.acc, { a: "right", s: 12 }); label(c, Volt(Vp), xl - 38, cy + 10, V.acc, { a: "right", s: 12 });
+  label(c, "Ns = " + fx(Ns, 0), xr + 38, cy - 10, V.cy, { a: "left", s: 12 }); label(c, trAC ? Volt(Vs) : "0 V", xr + 38, cy + 10, V.cy, { a: "left", s: 12 }); }
+  /* ondas */
+  var x0 = 40, x1 = W - 16, gy0 = H - 34, gy1 = hTop + (trN ? 30 : 18), mid = (gy0 + gy1) / 2, amp = (gy0 - gy1) / 2 - 4, vm = Math.max(Vp, Vs);
+  c.strokeStyle = V.line; c.lineWidth = 1; c.beginPath(); c.moveTo(x0, mid); c.lineTo(x1, mid); c.moveTo(x0, gy1); c.lineTo(x0, gy0); c.stroke();
+  [[Vp, V.acc], [Vs, V.cy]].forEach(function (s2) {
+    c.strokeStyle = s2[1]; c.lineWidth = 2.2; c.beginPath();
+    for (var i = 0; i <= 200; i++) { var X = x0 + i / 200 * (x1 - x0), ph = i / 200 * 4 * Math.PI - trPh, Y = mid - (trAC ? Math.sin(ph) : 1) * s2[0] / vm * amp; if (i) c.lineTo(X, Y); else c.moveTo(X, Y); }
+    c.stroke();
+  });
+  label(c, "V_p", x1 - 44, gy1 - 6, V.acc, { a: "right", s: 11 }); label(c, "V_s", x1, gy1 - 6, V.cy, { a: "right", s: 11 });
+}
+ANIM.transformador = function (dt) { if (trAC) trPh += dt * 2 * Math.PI * 0.5; drawTr(); };
+document.querySelectorAll("[data-tr]").forEach(function (b) { b.addEventListener("click", function () { trAC = b.dataset.tr === "ca"; drawTr(); }); });
+bind(["trNp", "trNs"], drawTr); $("trVp").addEventListener("change", drawTr);
+$("trP").addEventListener("input", function () { trPfromSl(); drawTr(); });
+document.querySelectorAll("#trPresets button").forEach(function (b) { b.addEventListener("click", function () {
+  var p = { poste: [13200, 1200, 20, 5000], cel: [127, 1270, 50, 10], sube: [220, 110, 200, 7200] }[b.dataset.p];
+  $("trVp").value = p[0]; $("trNp").value = p[1]; $("trNs").value = p[2]; trPv = p[3]; $("trP").value = Math.round(100 * Math.log10(p[3])); drawTr(); }); });
+
+/* =========================================================
+   AUTOEVALUACIÓN
+   ========================================================= */
+var QZ = [
+  { q: "A doble distancia de un alambre largo con corriente, el campo magnético:", o: ["Se reduce a la mitad", "Se reduce a la cuarta parte", "No cambia", "Se duplica"], c: 0, e: "B = μ₀ I / 2πr va con 1/r. Por la ley de Ampère, B · 2πr vale siempre μ₀ I." },
+  { q: "Si la corriente de un alambre sale de la pantalla, las líneas de campo son círculos que giran:", o: ["En sentido antihorario", "En sentido horario", "Hacia afuera, como rayos", "Paralelas al alambre"], c: 0, e: "Regla de la mano derecha: pulgar hacia ti (corriente) y los dedos se doblan en sentido antihorario." },
+  { q: "¿Qué fuerza magnética siente una carga en reposo dentro de un campo de 1 T?", o: ["Cero", "q × 1 T", "Depende del signo", "Infinita"], c: 0, e: "F = q v B sen θ: sin velocidad no hay fuerza magnética. El campo magnético sólo actúa sobre cargas en movimiento." },
+  { q: "Un protón gira en un campo uniforme. Si su rapidez se duplica, el radio de su órbita:", o: ["Se duplica", "Se reduce a la mitad", "Se cuadruplica", "No cambia"], c: 0, e: "r = m v / q B es proporcional a v. El periodo, en cambio, no cambia." },
+  { q: "Dos alambres paralelos con corrientes en el mismo sentido:", o: ["Se atraen", "Se repelen", "No interactúan", "Giran uno alrededor del otro"], c: 0, e: "Cada uno está en el campo del otro; con corrientes paralelas la fuerza es de atracción, con opuestas de repulsión." },
+  { q: "En un motor de corriente directa, el conmutador sirve para:", o: ["Invertir la corriente cada media vuelta", "Aumentar el campo del imán", "Reducir la resistencia", "Convertir CA en CD"], c: 0, e: "Sin conmutador el par cambia de sentido cada media vuelta y la espira sólo se mece." },
+  { q: "Un imán está quieto dentro de una bobina. La fem inducida es:", o: ["Cero", "Máxima", "Igual al campo del imán", "Negativa"], c: 0, e: "La ley de Faraday depende del cambio del flujo, ε = −N dΦ/dt. Sin cambio no hay fem." },
+  { q: "Al acercar el polo N de un imán a una bobina cerrada, en la cara de la bobina aparece un polo:", o: ["N, que lo repele", "S, que lo atrae", "Ninguno", "N y S alternados"], c: 0, e: "Ley de Lenz: la corriente inducida se opone al cambio que la produce; si el imán se acerca, la bobina lo empuja de regreso." },
+  { q: "Si el motor del auto gira al doble de rápido, su fuerza contraelectromotriz:", o: ["Se duplica", "Se cuadruplica", "No cambia", "Se reduce a la mitad"], c: 0, e: "ε = k ω: proporcional a la velocidad de giro. Por eso a baja velocidad la regeneración casi no aporta." },
+  { q: "Un transformador se conecta a una batería de 12 V de CD. En el secundario hay:", o: ["0 V", "12 V", "12 V × Ns/Np", "Corriente alterna"], c: 0, e: "Con CD el flujo no cambia y no se induce nada. Los transformadores sólo funcionan con corriente alterna." }
+];
+var ORD = [[1,0,3,2],[2,3,0,1],[0,2,1,3],[3,1,2,0],[1,3,0,2],[2,0,3,1],[3,2,1,0],[0,3,2,1],[2,1,0,3],[1,2,3,0]];
+var qScore = 0, qDone = 0, qBox = $("p-autoevaluacion");
+function quizBuild() {
+  qScore = 0; qDone = 0; qBox.querySelectorAll(".qcard").forEach(function (n) { n.remove(); }); $("score").textContent = "0 de " + QZ.length + " respondidas";
+  QZ.forEach(function (it, qi) {
+    var card = document.createElement("div"); card.className = "card qcard";
+    card.innerHTML = '<span class="tag">Pregunta ' + (qi + 1) + '</span><h3>' + it.q + '</h3><div class="opts"></div><p class="fb" hidden></p>';
+    var opts = card.querySelector(".opts"), fb = card.querySelector(".fb");
+    ORD[qi].forEach(function (oi) { var b = document.createElement("button"); b.type = "button"; b.textContent = it.o[oi]; b.dataset.i = oi;
+      b.addEventListener("click", function () {
+        opts.querySelectorAll("button").forEach(function (x) { x.disabled = true; if (+x.dataset.i === it.c) x.classList.add("right"); });
+        var ok = oi === it.c; if (!ok) b.classList.add("wrong"); if (ok) qScore++; qDone++;
+        fb.hidden = false; fb.innerHTML = '<b class="' + (ok ? "ok" : "no") + '">' + (ok ? "Correcto." : "No es esa.") + "</b> " + it.e;
+        $("score").innerHTML = qDone < QZ.length ? qDone + " de " + QZ.length + " respondidas · <b>" + qScore + " correctas</b>" : "Resultado: <b>" + qScore + " de " + QZ.length + "</b>" + (qScore === QZ.length ? " · listo para el repaso general" : " · revisa los ejemplos de las que fallaste");
+      }); opts.appendChild(b); });
+    qBox.appendChild(card);
+  });
+}
+$("quizReset").addEventListener("click", quizBuild);
+quizBuild();
+
+/* =========================================================
+   PESTAÑAS
+   ========================================================= */
+var cur = "campo";
+var DRAW = { campo: drawCa, lorentz: drawLo, conductor: drawCo, motor: drawMo, faraday: drawFa, frenado: drawFr, auto: drawAu, transformador: drawTr, ejemplos: function () {}, autoevaluacion: function () {} };
+var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+function nameOf(t) { return t.id.slice(2); }
+function show(name) {
+  if (!DRAW[name]) name = "campo";
+  cur = name;
+  tabs.forEach(function (t) { var on = nameOf(t) === name; t.setAttribute("aria-selected", on ? "true" : "false"); t.tabIndex = on ? 0 : -1; $("p-" + nameOf(t)).hidden = !on; });
+  if (name === "frenado") frT = REDUCED ? 0.8 * frVals().tau : 0;
+  if (name === "faraday") faFill();
+  DRAW[name](); startAnim();
+}
+function redibujar() { DRAW[cur](); }
+function go(name) { if (location.hash !== "#" + name) { try { location.hash = name; } catch (e) { show(name); } } else show(name); }
+tabs.forEach(function (t, i) {
+  t.addEventListener("click", function () { go(nameOf(t)); });
+  t.addEventListener("keydown", function (e) {
+    var k = e.key, j = null;
+    if (k === "ArrowRight") j = (i + 1) % tabs.length; else if (k === "ArrowLeft") j = (i - 1 + tabs.length) % tabs.length; else if (k === "Home") j = 0; else if (k === "End") j = tabs.length - 1;
+    if (j !== null) { e.preventDefault(); go(nameOf(tabs[j])); tabs[j].focus(); }
+  });
+});
+window.addEventListener("hashchange", function () { show(location.hash.slice(1)); });
+var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(redibujar, 60); });
+try { new MutationObserver(function () { leerTema(); rotulo(); redibujar(); }).observe(root, { attributes: true, attributeFilter: ["data-tema"] }); } catch (e) {}
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(redibujar);
+show(location.hash.slice(1) || "campo");
+})();
+</script>
+</body>
+</html>

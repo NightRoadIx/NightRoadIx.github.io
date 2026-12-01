@@ -1,0 +1,1322 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Electricidad</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
+
+<script>
+/* el tema se fija antes del primer pintado para que no parpadee */
+(function () {
+  var r = document.documentElement, t = null;
+  try { t = localStorage.getItem("banco-tema"); } catch (e) {}
+  if (t !== "claro" && t !== "oscuro") t = r.getAttribute("data-theme") === "light" ? "claro" : "oscuro";
+  r.setAttribute("data-tema", t);
+})();
+</script>
+
+<style>
+/* Layout: visor a la izquierda, panel de instrumento a la derecha; una pestaña por herramienta,
+   apila bajo 880px. Mismo sistema visual que los bancos de los otros cursos. */
+:root {
+  color-scheme: dark;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  --bg: #0a0e15; --panel: #111722; --panel-2: #161e2b; --line: #223044; --line-rgb: 34,48,68;
+  --fg: #dde5f0; --dim: #8695aa;
+  --acc: #f2c454; --acc-rgb: 242,196,84;
+  --cy: #5fa8d8; --cy-rgb: 95,168,216;
+  --vi: #a888d8; --vi-rgb: 168,136,216;
+  --ok: #52b87c; --ok-rgb: 82,184,124;
+  --no: #d4624a; --no-rgb: 212,98,74;
+  --or: #e0743c; --or-rgb: 224,116,60;
+  --vp: #050709;
+  --hot: #6d3a2a; --good: #2a5c3f;
+  --sans: "IBM Plex Sans", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --math: "Cambria Math", "STIX Two Math", "Times New Roman", serif;
+}
+:root[data-tema="claro"] {
+  color-scheme: light;
+  --bg: #f4f6f9; --panel: #ffffff; --panel-2: #eef1f6; --line: #d9dfe7; --line-rgb: 217,223,231;
+  --fg: #253243; --dim: #61728b;
+  --acc: #936904; --acc-rgb: 147,105,4;
+  --cy: #1a76b1; --cy-rgb: 26,118,177;
+  --vi: #8853d7; --vi-rgb: 136,83,215;
+  --ok: #27804c; --ok-rgb: 39,128,76;
+  --no: #ce3c1d; --no-rgb: 206,60,29;
+  --or: #c14a0d; --or-rgb: 193,74,13;
+  --vp: #f7f9fc;
+  --hot: #e8bfb2; --good: #b8dcc6;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.55; margin: 0; }
+
+.wrap {
+  position: relative; max-width: 1200px; margin: 0 auto; padding-block: 20px 36px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+header { padding-right: 46px; }
+.back { font-family: var(--mono); font-size: 11.5px; letter-spacing: .06em; color: var(--dim); text-decoration: none; display: inline-block; margin-bottom: 10px; }
+.back:hover { color: var(--acc); }
+.eyebrow { font-family: var(--mono); font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); margin: 0 0 6px; }
+h1 { font-size: clamp(22px, 4.4vw, 31px); font-weight: 600; letter-spacing: -.015em; margin: 0 0 8px; text-wrap: balance; }
+.lede { color: var(--dim); margin: 0; max-width: 70ch; font-size: 14.5px; }
+.lede b { color: var(--fg); font-weight: 500; }
+
+/* pestañas */
+nav { display: flex; flex-wrap: wrap; gap: 5px; margin: 18px 0 14px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.tab {
+  font-family: var(--sans); font-size: 13px; font-weight: 500; color: var(--dim); background: transparent;
+  border: 1px solid transparent; border-radius: 7px; padding: 6px 11px; cursor: pointer;
+  display: flex; align-items: baseline; gap: 7px; transition: color .14s, background .14s, border-color .14s;
+}
+.tab:hover { color: var(--fg); background: var(--panel); }
+.tab[aria-selected="true"] { color: var(--bg); background: var(--acc); border-color: var(--acc); font-weight: 600; }
+.tab .n { font-family: var(--mono); font-size: 10.5px; opacity: .62; }
+.tab:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
+.tab.sep { margin-left: 8px; }
+
+/* escenario */
+.stage { display: grid; grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 880px) { .stage { grid-template-columns: minmax(0, 1fr); } }
+.viewport {
+  position: relative; background: var(--vp); border: 1px solid var(--line); border-radius: 10px;
+  overflow: hidden; aspect-ratio: 4 / 3; min-width: 0; max-width: 100%;
+}
+.viewport canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.hint {
+  position: absolute; left: 11px; bottom: 9px; font-family: var(--mono); font-size: 10.5px; letter-spacing: .05em;
+  color: var(--dim); pointer-events: none; opacity: .8;
+}
+@media (max-width: 700px) { .hint { display: none; } }
+
+.panel {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 16px 16px 18px; min-width: 0; display: flex; flex-direction: column; gap: 14px;
+}
+.ask { font-size: 14px; margin: 0; padding-left: 11px; border-left: 3px solid var(--acc); }
+.ask b { color: var(--acc); font-weight: 600; }
+
+.ctrl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctrl-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.ctrl label { font-size: 12.5px; color: var(--dim); font-weight: 500; }
+.ctrl output { font-family: var(--mono); font-size: 13.5px; font-weight: 500; color: var(--acc); font-variant-numeric: tabular-nums; }
+.pair2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; }
+
+input[type="range"] { width: 100%; -webkit-appearance: none; appearance: none; background: transparent; margin: 2px 0; cursor: pointer; }
+input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--panel-2); border: 1px solid var(--line); }
+input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--panel-2); border: 1px solid var(--line); }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 15px; height: 15px; border-radius: 50%; background: var(--acc); border: none; margin-top: -6.5px; }
+input[type="range"]::-moz-range-thumb { width: 15px; height: 15px; border-radius: 50%; background: var(--acc); border: none; }
+input[type="range"]:focus-visible { outline: 2px solid var(--cy); outline-offset: 4px; }
+
+select, input[type="text"], input[type="number"] {
+  font: 500 14px var(--mono); color: var(--fg); background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: 6px; padding: 7px 9px; width: 100%; min-width: 0;
+}
+select { font-family: var(--sans); }
+select:focus-visible, input:focus-visible { outline: 2px solid var(--cy); outline-offset: 1px; }
+
+.toggle { display: flex; gap: 6px; flex-wrap: wrap; }
+.toggle button, .btn {
+  flex: 1; font-family: var(--sans); font-size: 12.5px; font-weight: 500; background: var(--panel-2); color: var(--dim);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; cursor: pointer; white-space: nowrap;
+  transition: color .14s, background .14s, border-color .14s;
+}
+.toggle button[aria-pressed="true"] { background: rgba(var(--acc-rgb), .14); color: var(--acc); border-color: rgba(var(--acc-rgb), .42); }
+.btn:hover, .toggle button:hover { color: var(--fg); border-color: var(--dim); }
+.toggle button:focus-visible, .btn:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
+.chk { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--dim); }
+.chk input { accent-color: var(--acc); }
+
+.readout { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 1px; }
+.row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; align-items: baseline; padding: 5px 0; }
+.row + .row { border-top: 1px solid rgba(var(--line-rgb), .55); }
+.row .k { font-size: 12.5px; color: var(--dim); min-width: 0; }
+.row .k em { font-family: var(--mono); font-style: normal; color: var(--fg); font-size: 12px; }
+.row .v { font-family: var(--mono); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.row.hero { padding: 8px 0 6px; }
+.row.hero .k { font-size: 13px; color: var(--fg); font-weight: 500; }
+.row.hero .v { font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
+.v.acc { color: var(--acc); } .v.cy { color: var(--cy); } .v.ok { color: var(--ok); } .v.no { color: var(--no); }
+.v.vi { color: var(--vi); } .v.or { color: var(--or); } .v.dim { color: var(--dim); }
+.sect { font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); margin: 6px 0 1px; padding-top: 8px; border-top: 1px solid var(--line); }
+
+.note { font-size: 12.5px; line-height: 1.5; color: var(--dim); background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; padding: 10px 12px; margin: 0; }
+.note b { color: var(--fg); font-weight: 600; }
+.note.hot { border-color: var(--hot); } .note.hot b { color: var(--no); }
+.note.good { border-color: var(--good); } .note.good b { color: var(--ok); }
+.legend { display: flex; flex-wrap: wrap; gap: 5px 14px; font-size: 11.5px; color: var(--dim); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 11px; height: 3px; border-radius: 2px; display: inline-block; flex: none; }
+
+/* visor de conversiones */
+.htmlview { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 22px; padding: 22px; overflow: auto; }
+.bigres { font-family: var(--mono); font-size: clamp(22px, 4.2vw, 34px); font-weight: 600; letter-spacing: -.01em; text-align: center; font-variant-numeric: tabular-nums; }
+.bigres .from { color: var(--fg); } .bigres .to { color: var(--acc); } .bigres .eqs { color: var(--dim); font-weight: 400; margin: 0 .3em; }
+.chainv { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 12px; font-family: var(--mono); font-size: 15px; }
+.chainv .op { color: var(--dim); }
+.chainv .term { display: inline-flex; gap: 6px; align-items: baseline; }
+.frac { display: inline-flex; flex-direction: column; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 6px 12px; }
+.frac .num, .frac .den { display: flex; gap: 6px; align-items: baseline; white-space: nowrap; }
+.frac .num { border-bottom: 1.5px solid var(--dim); padding-bottom: 4px; margin-bottom: 4px; }
+.u { color: var(--cy); }
+.u.x { color: var(--dim); text-decoration: line-through; text-decoration-color: var(--no); text-decoration-thickness: 2px; }
+.chainv .res { color: var(--acc); font-weight: 600; }
+.steps-v { margin: 0 auto; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; color: var(--dim); max-width: 52ch; }
+.steps-v b { color: var(--fg); font-weight: 500; }
+
+/* visor de análisis dimensional */
+.eqbig { font-family: var(--math); font-size: clamp(24px, 4.4vw, 38px); text-align: center; color: var(--fg); white-space: nowrap; overflow-x: auto; }
+.terms { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.term-c { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 9px 14px; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 112px; }
+.term-c .t { font-family: var(--math); font-size: 19px; }
+.term-c .d { font-family: var(--mono); font-size: 14px; font-weight: 500; }
+.term-c.ok { border-color: rgba(var(--ok-rgb), .6); } .term-c.ok .d { color: var(--ok); }
+.term-c.no { border-color: rgba(var(--no-rgb), .6); } .term-c.no .d { color: var(--no); }
+.waiting { text-align: center; color: var(--dim); font-size: 13.5px; }
+.m { font-family: var(--math); font-size: 1.06em; white-space: nowrap; }
+
+/* pestañas a todo el ancho */
+.full { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; align-items: start; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px 15px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.card .tag { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--cy); }
+.card h3 { font-size: 15.5px; font-weight: 600; margin: 0; }
+.card p.q { font-size: 14px; margin: 0; }
+details { border-top: 1px solid rgba(var(--line-rgb), .7); padding-top: 8px; }
+summary { cursor: pointer; font-size: 12.5px; font-weight: 500; color: var(--acc); list-style: none; display: inline-flex; align-items: center; gap: 7px; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "+"; font-family: var(--mono); width: 16px; height: 16px; border: 1.3px solid var(--acc); border-radius: 4px; display: inline-grid; place-items: center; font-size: 11px; line-height: 1; }
+details[open] summary::before { content: "−"; }
+summary:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; border-radius: 4px; }
+.steps { margin: 10px 0 0; padding-left: 1.2rem; display: grid; gap: 6px; font-size: 13.5px; }
+.steps li::marker { font-family: var(--mono); color: var(--dim); font-size: 12px; }
+.ans { display: inline-block; margin-left: 4px; font-family: var(--mono); font-size: 12.5px; font-weight: 500; color: var(--ok); background: rgba(var(--ok-rgb), .12); border-radius: 4px; padding: 1px 7px; }
+
+.opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.opts button { font: 500 13.5px var(--mono); text-align: left; color: var(--fg); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 11px; cursor: pointer; }
+.opts button:hover:not(:disabled) { border-color: var(--acc); }
+.opts button:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
+.opts button.right { border-color: var(--ok); background: rgba(var(--ok-rgb), .12); color: var(--ok); }
+.opts button.wrong { border-color: var(--no); background: rgba(var(--no-rgb), .12); color: var(--no); }
+.opts button:disabled { cursor: default; }
+.fb { margin: 0; font-size: 13px; color: var(--dim); }
+.fb b.ok { color: var(--ok); } .fb b.no { color: var(--no); }
+.scorebar { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-family: var(--mono); font-size: 13px; color: var(--dim); }
+.scorebar b { color: var(--acc); font-weight: 600; }
+
+footer { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--dim); max-width: 80ch; }
+footer a { color: var(--dim); }
+
+.tema {
+  position: absolute; top: 20px; right: max(16px, env(safe-area-inset-right, 0px)); z-index: 5; width: 34px; height: 34px; padding: 0;
+  display: grid; place-items: center; background: var(--panel); color: var(--dim);
+  border: 1px solid var(--line); border-radius: 8px; cursor: pointer; transition: color .14s, border-color .14s, background .14s;
+}
+.tema:hover { color: var(--acc); border-color: var(--acc); background: var(--panel-2); }
+.tema:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
+.tema svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; display: none; }
+.tema .sol { display: block; }
+:root[data-tema="claro"] .tema .sol { display: none; }
+:root[data-tema="claro"] .tema .luna { display: block; }
+
+@media (max-width: 560px) { .opts { grid-template-columns: minmax(0, 1fr); } .full { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .001ms !important; transition-duration: .001ms !important; } }
+
+/* fuerzas a elegir y subpaneles */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button {
+  font-family: var(--sans); font-size: 12.5px; font-weight: 500; background: var(--panel-2); color: var(--dim);
+  border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; cursor: pointer;
+}
+.chips button:hover { color: var(--fg); border-color: var(--dim); }
+.chips button[aria-pressed="true"] { background: rgba(var(--acc-rgb), .14); color: var(--acc); border-color: rgba(var(--acc-rgb), .42); }
+.chips button:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
+.sub { display: flex; flex-direction: column; gap: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <button class="tema" id="tema" type="button" aria-label="Cambiar a modo claro">
+    <svg class="sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.3"/><path d="M12 2.6v2.4M12 19v2.4M4.3 4.3l1.7 1.7M18 18l1.7 1.7M2.6 12H5M19 12h2.4M4.3 19.7 6 18M18 6l1.7-1.7"/></svg>
+    <svg class="luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.8A8.6 8.6 0 0 1 9.2 3.5a7.7 7.7 0 1 0 11.3 11.3Z"/></svg>
+  </button>
+  <header>
+    <a class="back" href="physical.html">← Propedéutico de Física</a>
+    <p class="eyebrow">Electromagnetismo · Propedéutico</p>
+    <h1>Electricidad</h1>
+    <p class="lede">La batería, los cables y el motor de un auto eléctrico forman un circuito. Aquí se ve qué empuja a las cargas, cuánta corriente pasa, cuánta energía se va en calor y <b>por qué el auto trabaja a 360 V y no a 12 V</b>.</p>
+  </header>
+
+  <nav role="tablist" aria-label="Montajes">
+    <button class="tab" role="tab" id="t-coulomb" aria-controls="p-coulomb" aria-selected="true"><span class="n">01</span> Carga y campo</button>
+    <button class="tab" role="tab" id="t-potencial" aria-controls="p-potencial" aria-selected="false" tabindex="-1"><span class="n">02</span> Potencial y voltaje</button>
+    <button class="tab" role="tab" id="t-ohm" aria-controls="p-ohm" aria-selected="false" tabindex="-1"><span class="n">03</span> Ley de Ohm</button>
+    <button class="tab" role="tab" id="t-potencia" aria-controls="p-potencia" aria-selected="false" tabindex="-1"><span class="n">04</span> Potencia y energía</button>
+    <button class="tab" role="tab" id="t-joule" aria-controls="p-joule" aria-selected="false" tabindex="-1"><span class="n">05</span> ¿12 V o 360 V?</button>
+    <button class="tab" role="tab" id="t-serie-paralelo" aria-controls="p-serie-paralelo" aria-selected="false" tabindex="-1"><span class="n">06</span> Serie y paralelo</button>
+    <button class="tab" role="tab" id="t-kirchhoff" aria-controls="p-kirchhoff" aria-selected="false" tabindex="-1"><span class="n">07</span> Kirchhoff</button>
+    <button class="tab" role="tab" id="t-paquete" aria-controls="p-paquete" aria-selected="false" tabindex="-1"><span class="n">08</span> Paquete de baterías</button>
+    <button class="tab" role="tab" id="t-bateria" aria-controls="p-bateria" aria-selected="false" tabindex="-1"><span class="n">09</span> Batería real</button>
+    <button class="tab sep" role="tab" id="t-ejemplos" aria-controls="p-ejemplos" aria-selected="false" tabindex="-1">Ejemplos</button>
+    <button class="tab" role="tab" id="t-autoevaluacion" aria-controls="p-autoevaluacion" aria-selected="false" tabindex="-1">Autoevaluación</button>
+  </nav>
+
+  <!-- ============ 01 CARGA Y CAMPO ============ -->
+  <section class="stage" id="p-coulomb" role="tabpanel" aria-labelledby="t-coulomb">
+    <div class="viewport"><canvas id="clCanvas" aria-label="Dos cargas que se pueden arrastrar, con sus fuerzas o su campo eléctrico"></canvas><div class="hint" id="clHint">arrastra las cargas</div></div>
+    <div class="panel">
+      <div class="toggle" role="group" aria-label="Qué mostrar">
+        <button type="button" data-cl="fuerza" aria-pressed="true">Fuerza</button>
+        <button type="button" data-cl="campo" aria-pressed="false">Campo</button>
+      </div>
+      <p class="ask" id="clAsk"></p>
+      <div class="pair2">
+        <div class="ctrl"><div class="ctrl-top"><label for="clQ1">Carga q₁</label><output id="clQ1o"></output></div><input type="range" id="clQ1" min="-10" max="10" step="1" value="5"></div>
+        <div class="ctrl"><div class="ctrl-top"><label for="clQ2">Carga q₂</label><output id="clQ2o"></output></div><input type="range" id="clQ2" min="-10" max="10" step="1" value="5"></div>
+      </div>
+      <div class="chips" id="clPresets" role="group" aria-label="Casos">
+        <button type="button" data-p="iguales" aria-pressed="false">Iguales</button>
+        <button type="button" data-p="opuestas" aria-pressed="false">Opuestas</button>
+        <button type="button" data-p="dipolo" aria-pressed="false">Dipolo a 40 cm</button>
+      </div>
+      <div class="readout">
+        <div class="row hero"><div class="k">Fuerza entre ellas &nbsp;<em>F = k |q₁ q₂| / r²</em></div><div class="v acc" id="clF">—</div></div>
+        <div class="row"><div class="k">Distancia &nbsp;<em>r</em></div><div class="v" id="clR">—</div></div>
+        <div class="row"><div class="k">Tipo</div><div class="v" id="clTipo">—</div></div>
+        <div class="row"><div class="k">Campo en el punto P &nbsp;<em>E₁ + E₂</em></div><div class="v cy" id="clE">—</div></div>
+      </div>
+      <p class="note" id="clNote"></p>
+    </div>
+  </section>
+
+  <!-- ============ 02 POTENCIAL ============ -->
+  <section class="stage" id="p-potencial" role="tabpanel" aria-labelledby="t-potencial" hidden>
+    <div class="viewport"><canvas id="poCanvas" aria-label="Dos placas con una diferencia de potencial y una partícula que se acelera entre ellas"></canvas><div class="hint">abajo: el potencial dibujado como una altura</div></div>
+    <div class="panel">
+      <p class="ask">La batería del auto tiene 360 V. <b>¿Cuánta energía recibe cada coulomb, y qué tan rápido saldría un electrón?</b></p>
+      <div class="toggle" role="group" aria-label="Partícula">
+        <button type="button" data-po="e" aria-pressed="true">Electrón</button>
+        <button type="button" data-po="p" aria-pressed="false">Protón</button>
+      </div>
+      <div class="pair2">
+        <div class="ctrl"><div class="ctrl-top"><label for="poV">Voltaje entre placas</label><output id="poVo"></output></div><input type="range" id="poV" min="0" max="400" step="1" value="360"></div>
+        <div class="ctrl"><div class="ctrl-top"><label for="poD">Separación &nbsp;d</label><output id="poDo"></output></div><input type="range" id="poD" min="1" max="50" step="1" value="10"></div>
+      </div>
+      <div class="ctrl"><div class="ctrl-top"><label for="poX">Recorrido de la partícula</label><output id="poXo"></output></div><input type="range" id="poX" min="0" max="100" step="1" value="100"></div>
+      <div class="readout">
+        <div class="row hero"><div class="k">Energía ganada &nbsp;<em>ΔU = q ΔV</em></div><div class="v acc" id="poU">—</div></div>
+        <div class="row"><div class="k">Voltaje recorrido &nbsp;<em>ΔV</em></div><div class="v" id="poDV">—</div></div>
+        <div class="row"><div class="k">Campo entre placas &nbsp;<em>E = V / d</em></div><div class="v cy" id="poE">—</div></div>
+        <div class="row"><div class="k">Rapidez &nbsp;<em>½ m v² = q ΔV</em></div><div class="v or" id="poVel">—</div></div>
+        <div class="row"><div class="k">Energía por cada coulomb</div><div class="v dim" id="poJC">—</div></div>
+      </div>
+      <p class="note" id="poNote"></p>
+    </div>
+  </section>
+
+  <!-- ============ 03 LEY DE OHM ============ -->
+  <section class="stage" id="p-ohm" role="tabpanel" aria-labelledby="t-ohm" hidden>
+    <div class="viewport"><canvas id="ohCanvas" aria-label="Circuito o cable con cargas que se mueven; más corriente, más rápido"></canvas><div class="hint" id="ohHint">los puntos son las cargas: más corriente, más rápido</div></div>
+    <div class="panel">
+      <div class="toggle" role="group" aria-label="Modo">
+        <button type="button" data-oh="ohm" aria-pressed="true">V = I R</button>
+        <button type="button" data-oh="rho" aria-pressed="false">Resistencia de un cable</button>
+      </div>
+      <div id="ohOhm" class="sub">
+        <p class="ask">Una lámpara de 4 Ω en la batería de 12 V. <b>¿Cuánta corriente pasa? ¿Y si duplicas el voltaje?</b></p>
+        <div class="ctrl"><div class="ctrl-top"><label for="ohV">Voltaje &nbsp;V</label><output id="ohVo"></output></div><input type="range" id="ohV" min="0" max="24" step="1" value="12"></div>
+        <div class="ctrl"><div class="ctrl-top"><label for="ohR">Resistencia &nbsp;R</label><output id="ohRo"></output></div><input type="range" id="ohR" min="1" max="100" step="1" value="4"></div>
+        <div class="readout">
+          <div class="row hero"><div class="k">Corriente &nbsp;<em>I = V / R</em></div><div class="v acc" id="ohI">—</div></div>
+          <div class="row"><div class="k">Carga que pasa en 1 minuto &nbsp;<em>Q = I t</em></div><div class="v" id="ohQ">—</div></div>
+          <div class="row"><div class="k">Electrones por segundo &nbsp;<em>I / e</em></div><div class="v dim" id="ohNe">—</div></div>
+        </div>
+      </div>
+      <div id="ohRho" class="sub" hidden>
+        <p class="ask">El cable del auto lleva 200 A. <b>¿Qué resistencia tiene y cuánto se calienta?</b></p>
+        <div class="ctrl"><label for="ohMat">Material</label>
+          <select id="ohMat"><option value="cobre">Cobre · 1.68 × 10⁻⁸ Ω·m</option><option value="aluminio">Aluminio · 2.65 × 10⁻⁸ Ω·m</option><option value="hierro">Hierro · 9.7 × 10⁻⁸ Ω·m</option><option value="nicromo">Nicromo · 1.10 × 10⁻⁶ Ω·m</option></select>
+        </div>
+        <div class="pair2">
+          <div class="ctrl"><div class="ctrl-top"><label for="ohL">Longitud &nbsp;L</label><output id="ohLo"></output></div><input type="range" id="ohL" min="1" max="100" step="1" value="60"></div>
+          <div class="ctrl"><div class="ctrl-top"><label for="ohA">Sección &nbsp;A</label><output id="ohAo"></output></div><input type="range" id="ohA" min="0" max="13" step="1" value="9"></div>
+        </div>
+        <div class="ctrl"><div class="ctrl-top"><label for="ohIc">Corriente</label><output id="ohIco"></output></div><input type="range" id="ohIc" min="0" max="300" step="1" value="200"></div>
+        <div class="toggle" id="ohPresets">
+          <button type="button" class="btn" data-p="auto">Cable del auto</button>
+          <button type="button" class="btn" data-p="casa">Cable de casa</button>
+          <button type="button" class="btn" data-p="parrilla">Parrilla</button>
+        </div>
+        <div class="readout">
+          <div class="row hero"><div class="k">Resistencia &nbsp;<em>R = ρ L / A</em></div><div class="v acc" id="ohRr">—</div></div>
+          <div class="row"><div class="k">Caída de voltaje &nbsp;<em>I R</em></div><div class="v" id="ohDrop">—</div></div>
+          <div class="row"><div class="k">Calor en el cable &nbsp;<em>I² R</em></div><div class="v or" id="ohHeat">—</div></div>
+        </div>
+      </div>
+      <p class="note" id="ohNote"></p>
+    </div>
+  </section>
+
+  <!-- ============ 04 POTENCIA ============ -->
+  <section class="stage" id="p-potencia" role="tabpanel" aria-labelledby="t-potencia" hidden>
+    <div class="viewport"><canvas id="pwCanvas" aria-label="Escala de potencias de aparatos y la energía comparada con la batería del auto"></canvas><div class="hint">escala logarítmica: cada marca es 10 veces más</div></div>
+    <div class="panel">
+      <p class="ask">Un cargador en casa da 7.2 kW. <b>¿Cuántas horas tarda en llenar una batería de 60 kWh?</b></p>
+      <div class="chips" id="pwPresets" role="group" aria-label="Aparatos">
+        <button type="button" data-p="led" aria-pressed="false">Foco LED</button>
+        <button type="button" data-p="plancha" aria-pressed="false">Plancha</button>
+        <button type="button" data-p="casa" aria-pressed="true">Cargador en casa</button>
+        <button type="button" data-p="rapida" aria-pressed="false">Carga rápida</button>
+        <button type="button" data-p="motor" aria-pressed="false">Motor del auto</button>
+      </div>
+      <div class="pair2">
+        <div class="ctrl"><div class="ctrl-top"><label for="pwV">Voltaje</label><output id="pwVo"></output></div><input type="range" id="pwV" min="1" max="400" step="1" value="240"></div>
+        <div class="ctrl"><div class="ctrl-top"><label for="pwI">Corriente</label><output id="pwIo"></output></div><input type="range" id="pwI" min="0" max="1000" step="1" value="784"></div>
+      </div>
+      <div class="pair2">
+        <div class="ctrl"><div class="ctrl-top"><label for="pwT">Tiempo encendido</label><output id="pwTo"></output></div><input type="range" id="pwT" min="1" max="240" step="1" value="10"></div>
+        <div class="ctrl"><label for="pwC">Tarifa de ejemplo, $ por kWh</label><input type="number" id="pwC" step="any" min="0" value="2.5"></div>
+      </div>
+      <div class="readout">
+        <div class="row hero"><div class="k">Potencia &nbsp;<em>P = V I</em></div><div class="v acc" id="pwP">—</div></div>
+        <div class="row"><div class="k">Energía en ese tiempo &nbsp;<em>E = P t</em></div><div class="v cy" id="pwE">—</div></div>
+        <div class="row"><div class="k">Costo</div><div class="v" id="pwCost">—</div></div>
+        <div class="row"><div class="k">Resistencia que "ve" la fuente &nbsp;<em>V / I</em></div><div class="v dim" id="pwR">—</div></div>
+        <div class="row"><div class="k">Tiempo para cargar 60 kWh</div><div class="v or" id="pwFill">—</div></div>
+      </div>
+      <p class="note" id="pwNote"></p>
+    </div>
+  </section>
+
+  <!-- ============ 05 PÉRDIDAS POR JOULE ============ -->
+  <section class="stage" id="p-joule" role="tabpanel" aria-labelledby="t-joule" hidden>
+    <div class="viewport"><canvas id="jlCanvas" aria-label="Batería, cables y motor; el grosor de la corriente y el calor en los cables cambian con el voltaje del sistema"></canvas><div class="hint">misma potencia, distinto voltaje</div></div>
+    <div class="panel">
+      <p class="ask">Hay que mover 72 kW de la batería al motor. <b>¿Qué pasa si el sistema fuera de 12 V, como el de un auto de gasolina?</b></p>
+      <div class="ctrl"><div class="ctrl-top"><label for="jlV">Voltaje del sistema</label><output id="jlVo"></output></div><input type="range" id="jlV" min="12" max="800" step="1" value="360"></div>
+      <div class="chips" id="jlPresets" role="group" aria-label="Voltajes típicos">
+        <button type="button" data-v="12" aria-pressed="false">12 V</button>
+        <button type="button" data-v="48" aria-pressed="false">48 V</button>
+        <button type="button" data-v="360" aria-pressed="true">360 V</button>
+        <button type="button" data-v="800" aria-pressed="false">800 V</button>
+      </div>
+      <div class="pair2">
+        <div class="ctrl"><div class="ctrl-top"><label for="jlP">Potencia a transmitir</label><output id="jlPo"></output></div><input type="range" id="jlP" min="1" max="150" step="1" value="72"></div>
+        <div class="ctrl"><div class="ctrl-top"><label for="jlR">Resistencia de los cables</label><output id="jlRo"></output></div><input type="range" id="jlR" min="1" max="20" step="1" value="5"></div>
+      </div>
+      <div class="readout">
+        <div class="row hero"><div class="k">Corriente &nbsp;<em>I = P / V</em></div><div class="v acc" id="jlI">—</div></div>
+        <div class="row hero"><div class="k">Calor en los cables &nbsp;<em>I² R</em></div><div class="v or" id="jlLoss">—</div></div>
+        <div class="row"><div class="k">Parte de la potencia que se pierde</div><div class="v" id="jlPct">—</div></div>
+        <div class="row"><div class="k">Caída de voltaje en los cables &nbsp;<em>I R</em></div><div class="v cy" id="jlDrop">—</div></div>
+      </div>
+      <p class="note" id="jlNote"></p>
+    </div>
+  </section>
+
+  <!-- ============ 06 SERIE Y PARALELO ============ -->
+  <section class="stage" id="p-serie-paralelo" role="tabpanel" aria-labelledby="t-serie-paralelo" hidden>
+    <div class="viewport"><canvas id="spCanvas" aria-label="Tres resistencias conectadas en serie, en paralelo o mixto, con su voltaje y corriente"></canvas><div class="hint" id="spHint">voltaje y corriente en cada resistencia</div></div>
+    <div class="panel">
+      <div class="toggle" role="group" aria-label="Conexión">
+        <button type="button" data-sp="serie" aria-pressed="false">Serie</button>
+        <button type="button" data-sp="paralelo" aria-pressed="false">Paralelo</button>
+        <button type="button" data-sp="mixto" aria-pressed="true">Mixto</button>
+      </div>
+      <p class="ask" id="spAsk"></p>
+      <div class="ctrl"><div class="ctrl-top"><label for="spV">Fuente &nbsp;V</label><output id="spVo"></output></div><input type="range" id="spV" min="1" max="24" step="1" value="12"></div>
+      <div class="pair2">
+        <div class="ctrl"><div class="ctrl-top"><label for="spR1">R₁</label><output id="spR1o"></output></div><input type="range" id="spR1" min="1" max="100" step="1" value="2"></div>
+        <div class="ctrl"><div class="ctrl-top"><label for="spR2">R₂</label><output id="spR2o"></output></div><input type="range" id="spR2" min="1" max="100" step="1" value="3"></div>
+      </div>
+      <div class="ctrl"><div class="ctrl-top"><label for="spR3">R₃</label><output id="spR3o"></output></div><input type="range" id="spR3" min="1" max="100" step="1" value="6"></div>
+      <div class="readout">
+        <div class="row hero"><div class="k" id="spReqK">Resistencia equivalente</div><div class="v acc" id="spReq">—</div></div>
+        <div class="row"><div class="k">Corriente de la fuente &nbsp;<em>V / R_eq</em></div><div class="v" id="spI">—</div></div>
+        <div class="sect">Cada resistencia · voltaje · corriente · potencia</div>
+        <div class="row"><div class="k">R₁</div><div class="v cy" id="spX1">—</div></div>
+        <div class="row"><div class="k">R₂</div><div class="v cy" id="spX2">—</div></div>
+        <div class="row"><div class="k">R₃</div><div class="v cy" id="spX3">—</div></div>
+      </div>
+      <p class="note" id="spNote"></p>
+    </div>
+  </section>
+
+  <!-- ============ 07 KIRCHHOFF ============ -->
+  <section class="stage" id="p-kirchhoff" role="tabpanel" aria-labelledby="t-kirchhoff" hidden>
+    <div class="viewport"><canvas id="kiCanvas" aria-label="Red de 12 V del auto: convertidor, batería auxiliar y carga, con las corrientes de cada rama"></canvas><div class="hint">red de 12 V del auto eléctrico</div></div>
+    <div class="panel">
+      <p class="ask">El convertidor de 14 V y la batería auxiliar alimentan las luces y la computadora. <b>¿Quién da la corriente, y la batería se carga o se descarga?</b></p>
+      <div class="pair2">
+        <div class="ctrl"><div class="ctrl-top"><label for="kiE1">Convertidor &nbsp;ε₁</label><output id="kiE1o"></output></div><input type="range" id="kiE1" min="0" max="160" step="1" value="140"></div>
+        <div class="ctrl"><div class="ctrl-top"><label for="kiE2">Batería auxiliar &nbsp;ε₂</label><output id="kiE2o"></output></div><input type="range" id="kiE2" min="100" max="130" step="1" value="126"></div>
+        <div class="ctrl"><div class="ctrl-top"><label for="kiR1">R₁ del convertidor</label><output id="kiR1o"></output></div><input type="range" id="kiR1" min="1" max="50" step="1" value="10"></div>
+        <div class="ctrl"><div class="ctrl-top"><label for="kiR2">R₂ de la batería</label><output id="kiR2o"></output></div><input type="range" id="kiR2" min="1" max="50" step="1" value="5"></div>
+      </div>
+      <div class="ctrl"><div class="ctrl-top"><label for="kiR3">Carga: luces y computadora &nbsp;R₃</label><output id="kiR3o"></output></div><input type="range" id="kiR3" min="5" max="200" step="1" value="10"></div>
+      <div class="toggle" id="kiPresets">
+        <button type="button" class="btn" data-p="marcha">Auto encendido</button>
+        <button type="button" class="btn" data-p="baja">Batería baja</button>
+        <button type="button" class="btn" data-p="apagado">Convertidor débil</button>
+      </div>
+      <div class="readout">
+        <div class="row hero"><div class="k">Voltaje del nodo A</div><div class="v acc" id="kiVA">—</div></div>
+        <div class="row"><div class="k">I₁ convertidor &nbsp;<em>(ε₁ − V_A) / R₁</em></div><div class="v or" id="kiI1">—</div></div>
+        <div class="row"><div class="k">I₂ batería &nbsp;<em>(ε₂ − V_A) / R₂</em></div><div class="v vi" id="kiI2">—</div></div>
+        <div class="row"><div class="k">I₃ carga &nbsp;<em>V_A / R₃</em></div><div class="v cy" id="kiI3">—</div></div>
+        <div class="row"><div class="k">Nodo A &nbsp;<em>I₁ + I₂ − I₃</em></div><div class="v ok" id="kiKCL">—</div></div>
+        <div class="row"><div class="k">Malla izquierda &nbsp;<em>ε₁ − I₁R₁ − I₃R₃</em></div><div class="v ok" id="kiKVL">—</div></div>
+      </div>
+      <p class="note" id="kiNote"></p>
+    </div>
+  </section>
+
+  <!-- ============ 08 PAQUETE ============ -->
+  <section class="stage" id="p-paquete" role="tabpanel" aria-labelledby="t-paquete" hidden>
+    <div class="viewport"><canvas id="pkCanvas" aria-label="Celdas en serie y en paralelo que forman el paquete de baterías"></canvas><div class="hint" id="pkHint">columnas en serie, filas en paralelo</div></div>
+    <div class="panel">
+      <p class="ask">Cada celda da 3.75 V. <b>¿Cuántas hacen falta para 360 V y 60 kWh?</b></p>
+      <div class="ctrl"><label for="pkCell">Celda</label>
+        <select id="pkCell"><option value="cil">Cilíndrica 21700 · 5 Ah · 70 g</option><option value="pri">Prismática · 50 Ah · 0.9 kg</option><option value="bol">Bolsa (pouch) · 60 Ah · 1.1 kg</option></select>
+      </div>
+      <div class="pair2">
+        <div class="ctrl"><div class="ctrl-top"><label for="pkS">En serie &nbsp;N_s</label><output id="pkSo"></output></div><input type="range" id="pkS" min="1" max="120" step="1" value="96"></div>
+        <div class="ctrl"><div class="ctrl-top"><label for="pkP">En paralelo &nbsp;N_p</label><output id="pkPo"></output></div><input type="range" id="pkP" min="1" max="60" step="1" value="33"></div>
+      </div>
+      <div class="ctrl"><div class="ctrl-top"><label for="pkW">Potencia pedida al paquete</label><output id="pkWo"></output></div><input type="range" id="pkW" min="1" max="150" step="1" value="72"></div>
+      <div class="toggle" id="pkPresets">
+        <button type="button" class="btn" data-p="auto">Auto 96s33p</button>
+        <button type="button" class="btn" data-p="pri">Prismáticas 96s3p</button>
+        <button type="button" class="btn" data-p="scooter">Scooter 13s4p</button>
+      </div>
+      <div class="readout">
+        <div class="row hero"><div class="k">Voltaje del paquete &nbsp;<em>N_s × 3.75 V</em></div><div class="v acc" id="pkV">—</div></div>
+        <div class="row"><div class="k">Capacidad &nbsp;<em>N_p × Ah de la celda</em></div><div class="v" id="pkAh">—</div></div>
+        <div class="row hero"><div class="k">Energía &nbsp;<em>V × Ah</em></div><div class="v cy" id="pkE">—</div></div>
+        <div class="row"><div class="k">Celdas · masa de las celdas</div><div class="v dim" id="pkN">—</div></div>
+        <div class="row"><div class="k">Corriente del paquete &nbsp;<em>P / V</em></div><div class="v or" id="pkI">—</div></div>
+        <div class="row"><div class="k">Corriente por celda &nbsp;<em>I / N_p</em></div><div class="v" id="pkIc">—</div></div>
+      </div>
+      <p class="note" id="pkNote"></p>
+    </div>
+  </section>
+
+  <!-- ============ 09 BATERÍA REAL ============ -->
+  <section class="stage" id="p-bateria" role="tabpanel" aria-labelledby="t-bateria" hidden>
+    <div class="viewport"><canvas id="btCanvas" aria-label="Gráfica de voltaje en terminales contra corriente de una batería con resistencia interna"></canvas><div class="hint">derecha: descarga · izquierda: carga (regeneración)</div></div>
+    <div class="panel">
+      <p class="ask">Al acelerar, el voltaje de la batería baja; al regenerar, sube. <b>¿Por qué, y cuánta energía se va en calor?</b></p>
+      <div class="pair2">
+        <div class="ctrl"><div class="ctrl-top"><label for="btE">fem &nbsp;ε</label><output id="btEo"></output></div><input type="range" id="btE" min="300" max="400" step="1" value="360"></div>
+        <div class="ctrl"><div class="ctrl-top"><label for="btR">Resistencia interna &nbsp;r</label><output id="btRo"></output></div><input type="range" id="btR" min="10" max="300" step="1" value="100"></div>
+      </div>
+      <div class="ctrl"><div class="ctrl-top"><label for="btI">Corriente (positiva: descarga)</label><output id="btIo"></output></div><input type="range" id="btI" min="-400" max="400" step="1" value="-200"></div>
+      <div class="toggle" id="btPresets">
+        <button type="button" class="btn" data-i="300">Acelerando</button>
+        <button type="button" class="btn" data-i="40">Crucero</button>
+        <button type="button" class="btn" data-i="-200">Regenerando</button>
+      </div>
+      <div class="readout">
+        <div class="row hero"><div class="k">Voltaje en terminales &nbsp;<em>V = ε − I r</em></div><div class="v acc" id="btV">—</div></div>
+        <div class="row"><div class="k" id="btPtK">Potencia en terminales &nbsp;<em>V I</em></div><div class="v" id="btPt">—</div></div>
+        <div class="row"><div class="k" id="btPcK">Potencia química &nbsp;<em>ε I</em></div><div class="v cy" id="btPc">—</div></div>
+        <div class="row"><div class="k">Calor dentro de la batería &nbsp;<em>I² r</em></div><div class="v or" id="btLoss">—</div></div>
+        <div class="row"><div class="k">Corriente de cortocircuito &nbsp;<em>ε / r</em></div><div class="v no" id="btIsc">—</div></div>
+      </div>
+      <p class="note" id="btNote"></p>
+    </div>
+  </section>
+
+  <!-- ============ EJEMPLOS ============ -->
+  <section class="full" id="p-ejemplos" role="tabpanel" aria-labelledby="t-ejemplos" hidden>
+    <article class="card">
+      <span class="tag">Ley de Coulomb</span>
+      <h3>Dos cargas iguales</h3>
+      <p class="q">Dos cargas de +5 μC están a 30 cm. ¿Qué fuerza se hacen? (k = 8.99 × 10⁹ N·m²/C²)</p>
+      <details><summary>Ver procedimiento</summary>
+        <ol class="steps">
+          <li>Pasa a SI: 5 μC = 5 × 10⁻⁶ C; 30 cm = 0.30 m.</li>
+          <li>F = k q₁ q₂ / r² = (8.99 × 10⁹)(5 × 10⁻⁶)² / (0.30)². <span class="ans">F = 2.50 N</span></li>
+          <li>Son del mismo signo: se repelen. A 15 cm la fuerza sería 4 veces mayor, 9.99 N.</li>
+        </ol>
+      </details>
+    </article>
+    <article class="card">
+      <span class="tag">Campo · superposición</span>
+      <h3>El campo entre un dipolo</h3>
+      <p class="q">+4 μC en x = 0 y −4 μC en x = 0.40 m. ¿Cuánto vale el campo en el punto medio?</p>
+      <details><summary>Ver procedimiento</summary>
+        <ol class="steps">
+          <li>Cada carga está a 0.20 m: E = k q / r² = (8.99 × 10⁹)(4 × 10⁻⁶) / (0.20)² = 8.99 × 10⁵ N/C.</li>
+          <li>El de la positiva apunta alejándose de ella (+x); el de la negativa apunta hacia ella (también +x).</li>
+          <li>Se suman: <span class="ans">E = 1.80 × 10⁶ N/C hacia la carga negativa</span></li>
+        </ol>
+      </details>
+    </article>
+    <article class="card">
+      <span class="tag">Potencial</span>
+      <h3>Un electrón acelerado por 360 V</h3>
+      <p class="q">Un electrón parte del reposo y atraviesa 360 V. ¿Cuánta energía gana y qué rapidez alcanza? (e = 1.602 × 10⁻¹⁹ C, m = 9.11 × 10⁻³¹ kg)</p>
+      <details><summary>Ver procedimiento</summary>
+        <ol class="steps">
+          <li>ΔU = e ΔV = (1.602 × 10⁻¹⁹)(360). <span class="ans">5.77 × 10⁻¹⁷ J = 360 eV</span></li>
+          <li>½ m v² = ΔU, así que v = √(2 ΔU / m). <span class="ans">v = 1.13 × 10⁷ m/s</span></li>
+          <li>360 V quiere decir que cada coulomb que da la vuelta recibe 360 J.</li>
+        </ol>
+      </details>
+    </article>
+    <article class="card">
+      <span class="tag">Resistividad</span>
+      <h3>El cable de potencia del auto</h3>
+      <p class="q">Cable de cobre de 25 mm², 6 m en total (ida y vuelta), con 200 A. ¿Resistencia, caída de voltaje y calor? (ρ = 1.68 × 10⁻⁸ Ω·m)</p>
+      <details><summary>Ver procedimiento</summary>
+        <ol class="steps">
+          <li>R = ρ L / A = (1.68 × 10⁻⁸)(6) / (25 × 10⁻⁶). <span class="ans">R = 4.03 mΩ</span></li>
+          <li>Caída: I R = (200)(0.00403). <span class="ans">0.81 V</span></li>
+          <li>Calor: I² R = (200)²(0.00403). <span class="ans">161 W</span> Con conectores, unos 5 mΩ y 200 W.</li>
+        </ol>
+      </details>
+    </article>
+    <article class="card">
+      <span class="tag">Potencia y energía</span>
+      <h3>Cargar el auto en casa</h3>
+      <p class="q">Un cargador de 7.2 kW a 240 V llena una batería de 60 kWh. ¿Corriente, tiempo y costo con una tarifa de ejemplo de $2.50 por kWh?</p>
+      <details><summary>Ver procedimiento</summary>
+        <ol class="steps">
+          <li>I = P / V = 7200 / 240. <span class="ans">30 A</span></li>
+          <li>t = E / P = 60 kWh / 7.2 kW. <span class="ans">8.3 h</span></li>
+          <li>Costo = (60)(2.50). <span class="ans">$150</span> sin contar las pérdidas del cargador.</li>
+        </ol>
+      </details>
+    </article>
+    <article class="card">
+      <span class="tag">Efecto Joule</span>
+      <h3>¿Por qué 360 V y no 12 V?</h3>
+      <p class="q">Se mueven 72 kW por cables de 5 mΩ. Compara las pérdidas a 360 V y a 12 V.</p>
+      <details><summary>Ver procedimiento</summary>
+        <ol class="steps">
+          <li>A 360 V: I = 72 000 / 360 = 200 A; pérdida = (200)²(0.005). <span class="ans">200 W, 0.28 %</span></li>
+          <li>A 12 V: I = 72 000 / 12 = 6000 A; pérdida = (6000)²(0.005). <span class="ans">180 kW</span></li>
+          <li>A 12 V se perdería más de lo que se quiere transmitir, y la caída I R = 30 V supera los 12 V de la fuente: es imposible. Al subir el voltaje 30 veces, la pérdida baja 900 veces.</li>
+        </ol>
+      </details>
+    </article>
+    <article class="card">
+      <span class="tag">Carga eléctrica</span>
+      <h3>La carga de una frenada</h3>
+      <p class="q">En una frenada llegan 300 kJ a la batería de 360 V. ¿Cuánta carga entra? Compárala con un paquete de 166.7 Ah.</p>
+      <details><summary>Ver procedimiento</summary>
+        <ol class="steps">
+          <li>Q = E / V = 300 000 / 360. <span class="ans">833 C</span></li>
+          <li>En amperes-hora: 833 / 3600. <span class="ans">0.231 Ah</span></li>
+          <li>Es el 0.14 % del paquete: poco por frenada, pero en ciudad se frena cientos de veces.</li>
+        </ol>
+      </details>
+    </article>
+    <article class="card">
+      <span class="tag">Serie y paralelo</span>
+      <h3>Tres resistencias a 12 V</h3>
+      <p class="q">R₁ = 2 Ω en serie con R₂ = 3 Ω ∥ R₃ = 6 Ω, conectadas a 12 V. Corriente y voltaje en cada una.</p>
+      <details><summary>Ver procedimiento</summary>
+        <ol class="steps">
+          <li>Paralelo: 1 / R₂₃ = 1/3 + 1/6 = 1/2, así que R₂₃ = 2 Ω. R_eq = 2 + 2 = 4 Ω.</li>
+          <li>I = 12 / 4 = 3 A. V₁ = (3)(2) = 6 V y quedan 6 V para el paralelo.</li>
+          <li>I₂ = 6 / 3 = 2 A; I₃ = 6 / 6 = 1 A. <span class="ans">2 A + 1 A = 3 A</span></li>
+        </ol>
+      </details>
+    </article>
+    <article class="card">
+      <span class="tag">Leyes de Kirchhoff</span>
+      <h3>La red de 12 V del auto</h3>
+      <p class="q">Convertidor ε₁ = 14 V con R₁ = 0.1 Ω; batería auxiliar ε₂ = 12.6 V con R₂ = 0.05 Ω; carga R₃ = 1 Ω. ¿Corrientes?</p>
+      <details><summary>Ver procedimiento</summary>
+        <ol class="steps">
+          <li>Nodo A: (ε₁ − V_A)/R₁ + (ε₂ − V_A)/R₂ = V_A / R₃.</li>
+          <li>V_A (10 + 20 + 1) = 140 + 252, así que <span class="ans">V_A = 12.65 V</span></li>
+          <li>I₁ = (14 − 12.65)/0.1 = 13.55 A; I₂ = (12.6 − 12.65)/0.05 = −0.90 A; I₃ = 12.65 A.</li>
+          <li>I₂ negativa: la corriente entra a la batería, que se está cargando. Comprobación: 13.55 − 0.90 = 12.65 A.</li>
+        </ol>
+      </details>
+    </article>
+    <article class="card">
+      <span class="tag">Paquete de baterías</span>
+      <h3>96s33p con celdas 21700</h3>
+      <p class="q">Celdas de 3.75 V y 5 Ah, 96 en serie y 33 en paralelo. Voltaje, energía y corriente por celda a 72 kW.</p>
+      <details><summary>Ver procedimiento</summary>
+        <ol class="steps">
+          <li>V = 96 × 3.75 = 360 V. Capacidad = 33 × 5 = 165 Ah.</li>
+          <li>E = (360)(165) = 59 400 Wh. <span class="ans">59.4 kWh con 3168 celdas</span></li>
+          <li>I = 72 000 / 360 = 200 A, repartidos entre 33: <span class="ans">6.06 A por celda</span></li>
+        </ol>
+      </details>
+    </article>
+    <article class="card">
+      <span class="tag">Reto · resistencia interna</span>
+      <h3>Acelerar y regenerar</h3>
+      <p class="q">Batería de ε = 360 V y r = 0.1 Ω. ¿Voltaje en terminales y calor interno al acelerar con 300 A y al regenerar con 200 A?</p>
+      <details><summary>Ver procedimiento</summary>
+        <ol class="steps">
+          <li>Acelerando: V = 360 − (300)(0.1) = 330 V; entrega (330)(300) = 99 kW. <span class="ans">9 kW de calor</span></li>
+          <li>Regenerando, la corriente entra: V = 360 + (200)(0.1) = 380 V. <span class="ans">4 kW de calor</span></li>
+          <li>El calor va con I², así que acelerar fuerte calienta la batería más que regenerar. En cortocircuito pasarían ε / r = 3600 A.</li>
+        </ol>
+      </details>
+    </article>
+  </section>
+
+  <!-- ============ AUTOEVALUACIÓN ============ -->
+  <section class="full" id="p-autoevaluacion" role="tabpanel" aria-labelledby="t-autoevaluacion" hidden>
+    <div class="scorebar"><span id="score">0 de 10 respondidas</span><button class="btn" type="button" id="quizReset" style="flex:none">Reiniciar</button></div>
+  </section>
+
+  <footer>
+    Constantes: k = 8.99 × 10⁹ N·m²/C², e = 1.602 × 10⁻¹⁹ C, m del electrón 9.11 × 10⁻³¹ kg, ρ del cobre 1.68 × 10⁻⁸ Ω·m, 1 kWh = 3.6 MJ. Celdas con 3.75 V nominales. Anterior: <a href="hidraulica.html">Hidráulica</a>. Siguiente: <a href="magnetismo.html">Magnetismo</a>. <a href="physical.html">Volver a los temas</a>.
+  </footer>
+</div>
+
+<script>
+(function () {
+"use strict";
+var $ = function (id) { return document.getElementById(id); };
+var root = document.documentElement, G = 9.81;
+var REDUCED = false; try { REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+
+/* ---------- tema ---------- */
+var V = {};
+function leerTema() {
+  var cs = getComputedStyle(root);
+  ["bg","panel","panel-2","line","fg","dim","acc","cy","vi","ok","no","or","vp"].forEach(function (k) { V[k] = cs.getPropertyValue("--" + k).trim(); });
+  ["line","acc","cy","vi","ok","no","or"].forEach(function (k) { V[k + "Rgb"] = cs.getPropertyValue("--" + k + "-rgb").trim(); });
+}
+function rgba(k, a) { return "rgba(" + V[k + "Rgb"] + "," + a + ")"; }
+leerTema();
+var bt = $("tema");
+function rotulo() { var c = root.getAttribute("data-tema") === "claro"; bt.setAttribute("aria-label", c ? "Cambiar a modo oscuro" : "Cambiar a modo claro"); }
+rotulo();
+bt.addEventListener("click", function () {
+  var nuevo = root.getAttribute("data-tema") === "claro" ? "oscuro" : "claro";
+  root.setAttribute("data-tema", nuevo);
+  try { localStorage.setItem("banco-tema", nuevo); } catch (e) {}
+});
+
+/* ---------- formato y dibujo ---------- */
+/* redondeo "hacia arriba en el medio" para que 245.25 dé 245.3 y 4.905 dé 4.91 */
+function rnd(x, d) { var p = Math.pow(10, d); return Math.round((x + (x >= 0 ? 1 : -1) * 1e-9) * p) / p; }
+function fx(x, d) { var v = rnd(x, d); if (Object.is(v, -0)) v = 0; return v.toLocaleString("es-MX", { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/,/g, " "); }
+function sg(x, d) { return (rnd(x, d) < 0 ? "−" : "") + fx(Math.abs(x), d); }
+function N(x) { var a = Math.abs(x); return (rnd(x, 1) < 0 ? "−" : "") + fx(a, a >= 1000 ? 0 : 1) + " N"; }
+function A(x) { return sg(x, 2) + " m/s²"; }
+function setup(cv) {
+  var dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !h) return null;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  var c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.fillStyle = V.vp; c.fillRect(0, 0, w, h);
+  return { c: c, w: w, h: h };
+}
+function arrow(c, x1, y1, x2, y2, col, w, dash) {
+  var ang = Math.atan2(y2 - y1, x2 - x1), len = Math.hypot(x2 - x1, y2 - y1), hs = Math.min(12, len * 0.4);
+  if (len < 0.5) return;
+  c.save(); c.strokeStyle = col; c.fillStyle = col; c.lineWidth = w || 2.5; c.setLineDash(dash || []);
+  c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2 - Math.cos(ang) * hs * 0.8, y2 - Math.sin(ang) * hs * 0.8); c.stroke(); c.setLineDash([]);
+  if (len > 2) { c.beginPath(); c.moveTo(x2, y2); c.lineTo(x2 - hs * Math.cos(ang - 0.42), y2 - hs * Math.sin(ang - 0.42)); c.lineTo(x2 - hs * Math.cos(ang + 0.42), y2 - hs * Math.sin(ang + 0.42)); c.closePath(); c.fill(); }
+  c.restore();
+}
+/* flecha desde un ángulo físico (grados, antihorario desde +x) */
+function arrowA(c, x, y, deg, len, col, w, dash) { var r = deg * Math.PI / 180; arrow(c, x, y, x + len * Math.cos(r), y - len * Math.sin(r), col, w, dash); }
+var MONO = "'IBM Plex Mono', ui-monospace, monospace", SANS = "'IBM Plex Sans', system-ui, sans-serif";
+function label(c, txt, x, y, col, opt) {
+  opt = opt || {}; c.font = (opt.w || "600") + " " + (opt.s || 12.5) + "px " + (opt.f || MONO); c.fillStyle = col;
+  c.textAlign = opt.a || "center"; c.textBaseline = opt.b || "middle"; c.fillText(txt, x, y);
+}
+function hatch(c, x, y, w, h) {
+  c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.strokeStyle = V.dim; c.lineWidth = 1; c.globalAlpha = .55;
+  for (var k = -h - w; k < w + h; k += 9) { c.beginPath(); c.moveTo(x + k, y + h); c.lineTo(x + k + h, y); c.stroke(); }
+  c.restore();
+}
+function bind(ids, fn) { ids.forEach(function (id) { $(id).addEventListener("input", fn); }); }
+function press(sel, attr, val) { document.querySelectorAll(sel).forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute(attr) === String(val) ? "true" : "false"); }); }
+function ground(c, W, y) { c.strokeStyle = V.dim; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); hatch(c, 0, y, W, 12); }
+function car(c, x, yb, s, col) {
+  var w = 120 * s, h = 34 * s, r = 11 * s;
+  c.fillStyle = V.panel; c.strokeStyle = col || V.fg; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(x - w / 2, yb - r); c.lineTo(x - w / 2, yb - r - h * 0.55); c.lineTo(x - w * 0.22, yb - r - h * 0.6); c.lineTo(x - w * 0.08, yb - r - h);
+  c.lineTo(x + w * 0.2, yb - r - h); c.lineTo(x + w * 0.34, yb - r - h * 0.55); c.lineTo(x + w / 2, yb - r - h * 0.45); c.lineTo(x + w / 2, yb - r); c.closePath(); c.fill(); c.stroke();
+  [-0.3, 0.3].forEach(function (k) { c.fillStyle = V.line; c.beginPath(); c.arc(x + k * w, yb - r, r, 0, Math.PI * 2); c.fill(); c.strokeStyle = V.fg; c.stroke(); });
+  return { cx: x, cy: yb - r - h * 0.45, top: yb - r - h };
+}
+function box(c, x, y, w, h, col, txt) {
+  c.fillStyle = V.panel; c.strokeStyle = col || V.fg; c.lineWidth = 2; c.fillRect(x - w / 2, y - h / 2, w, h); c.strokeRect(x - w / 2, y - h / 2, w, h);
+  if (txt) label(c, txt, x, y, V.fg, { s: 12 });
+}
+
+
+function J(x) { var a = Math.abs(x), s = rnd(x, 2) < 0 ? "−" : ""; if (a >= 1e5) return s + fx(a / 1000, 1) + " kJ"; if (a >= 1e4) return s + fx(a, 0) + " J"; if (a >= 10) return s + fx(a, 1) + " J"; return s + fx(a, 2) + " J"; }
+function kW(p) { var k = p / 1000; return fx(k, k < 10 ? 2 : 1) + " kW"; }
+function HP(p) { return fx(p / 745.7, 1) + " hp"; }
+function niceStep(max, n) { var raw = max / (n || 5), p = Math.pow(10, Math.floor(Math.log10(raw))), r = raw / p; return (r <= 1 ? 1 : r <= 2 ? 2 : r <= 5 ? 5 : 10) * p; }
+function axesTicks(c, x0, y0, x1, y1, xmax, ymax, xlab, ylab, xfmt, yfmt) {
+  c.strokeStyle = V.line; c.lineWidth = 1; c.font = "10.5px " + MONO; c.fillStyle = V.dim;
+  var sx = niceStep(xmax, 5), sy = niceStep(ymax, 4), k;
+  c.textAlign = "center"; c.textBaseline = "top";
+  for (k = 0; k <= xmax + 1e-9; k += sx) { var px = x0 + k / xmax * (x1 - x0); c.beginPath(); c.moveTo(px, y0); c.lineTo(px, y1); c.stroke(); c.fillText(xfmt ? xfmt(k) : fx(k, 0), px, y0 + 5); }
+  c.textAlign = "right"; c.textBaseline = "middle";
+  for (k = 0; k <= ymax + 1e-9; k += sy) { var py = y0 - k / ymax * (y0 - y1); c.beginPath(); c.moveTo(x0, py); c.lineTo(x1, py); c.stroke(); c.fillText(yfmt ? yfmt(k) : fx(k, 0), x0 - 6, py); }
+  c.strokeStyle = V.dim; c.beginPath(); c.moveTo(x0, y1); c.lineTo(x0, y0); c.lineTo(x1, y0); c.stroke();
+  label(c, xlab, x1, y0 + 20, V.dim, { a: "right", b: "top", s: 11, w: "500" });
+  label(c, ylab, x0 + 6, y1 - 2, V.dim, { a: "left", b: "bottom", s: 11, w: "500" });
+}
+
+
+var R = 8.314, SIG = 5.67e-8, ATM = 101.325, PSI = 6.894757;
+function kJs(q) { return fx(q / 1000, 1) + " kJ"; }
+function Jf(x) { var a = Math.abs(x), s = rnd(x, 1) < 0 ? "−" : ""; return s + fx(a, a >= 1000 ? 0 : 1) + " J"; }
+function Wt(p) { var a = Math.abs(p); return fx(p, a >= 100 ? 0 : 1) + " W"; }
+function degC(t, d) { return sg(t, d === undefined ? 1 : d) + " °C"; }
+function note(id, cls, html) { var n = $(id); n.className = "note" + (cls ? " " + cls : ""); n.innerHTML = html; }
+function vlabel(c, txt, x, y, col, s) { label(c, txt, x, y, col, { s: s || 11.5, w: "500" }); }
+
+var KC = 8.99e9, QE = 1.602e-19, ME = 9.109e-31, MP = 1.673e-27;
+function sci(x, d) {
+  if (x === 0) return "0";
+  var e = Math.floor(Math.log10(Math.abs(x))), m = x / Math.pow(10, e);
+  if (Math.abs(rnd(m, d)) >= 10) { m /= 10; e += 1; }
+  return sg(m, d) + " × 10" + sup(e);
+}
+function sup(n) { var map = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" }; return String(n).split("").map(function (ch) { return map[ch]; }).join(""); }
+function num(x, d) { var a = Math.abs(x); if (a !== 0 && (a >= 1e6 || a < 1e-3)) return sci(x, d === undefined ? 2 : d); return sg(x, d === undefined ? (a >= 100 ? 0 : a >= 10 ? 1 : 2) : d); }
+function Amp(i) { var a = Math.abs(i), s = rnd(i, 3) < 0 ? "−" : ""; if (a >= 1000) return s + fx(a, 0) + " A"; if (a >= 100) return s + fx(a, 0) + " A"; if (a >= 10) return s + fx(a, 1) + " A"; if (a >= 1) return s + fx(a, 2) + " A"; if (a >= 0.001) return s + fx(a * 1000, a >= 0.01 ? 0 : 1) + " mA"; return "0 A"; }
+function Volt(v, d) { return sg(v, d === undefined ? (Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2) : d) + " V"; }
+function Ohm(r) { var a = Math.abs(r); if (a < 1) return fx(r * 1000, a * 1000 >= 100 ? 0 : a * 1000 >= 10 ? 1 : 2) + " mΩ"; if (a >= 1000) return fx(r / 1000, 2) + " kΩ"; return fx(r, a >= 100 ? 0 : a >= 10 ? 1 : 2) + " Ω"; }
+function Pw(p) { var a = Math.abs(p), s = rnd(p, 3) < 0 ? "−" : ""; if (a >= 1e6) return s + fx(a / 1e6, 2) + " MW"; if (a >= 1e4) return s + fx(a / 1000, 1) + " kW"; if (a >= 1000) return s + fx(a / 1000, 2) + " kW"; if (a >= 100) return s + fx(a, 0) + " W"; if (a >= 1) return s + fx(a, 1) + " W"; return s + fx(a, 2) + " W"; }
+function hrs(h) { if (!isFinite(h)) return "—"; if (h < 1 / 60) return fx(h * 3600, 0) + " s"; if (h < 1) return fx(h * 60, 0) + " min"; if (h < 100) return fx(h, 1) + " h"; if (h < 24 * 365) return fx(h / 24, 0) + " días"; return "más de un año"; }
+function rr(c, x, y, w, h, r) { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); }
+function dot(c, x, y, r, col) { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); }
+/* símbolos de circuito */
+function wire(c, pts, col, w) { c.strokeStyle = col || V.fg; c.lineWidth = w || 2; c.beginPath(); pts.forEach(function (p, i) { if (i) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }); c.stroke(); }
+function resistor(c, x1, y1, x2, y2, col, lw) {
+  var L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L, nx = -uy, ny = ux, zl = Math.min(56, L * 0.6), a = (L - zl) / 2, n = 6, amp = 7;
+  c.strokeStyle = V.fg; c.lineWidth = 2; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x1 + ux * a, y1 + uy * a); c.moveTo(x1 + ux * (a + zl), y1 + uy * (a + zl)); c.lineTo(x2, y2); c.stroke();
+  c.strokeStyle = col || V.fg; c.lineWidth = lw || 2; c.beginPath(); c.moveTo(x1 + ux * a, y1 + uy * a);
+  for (var i = 1; i <= n; i++) { var t = a + zl * (i - 0.5) / n, s = i % 2 ? 1 : -1; c.lineTo(x1 + ux * t + nx * amp * s, y1 + uy * t + ny * amp * s); }
+  c.lineTo(x1 + ux * (a + zl), y1 + uy * (a + zl)); c.stroke();
+}
+/* fuente vertical: placa larga (+) arriba */
+function source(c, x, y, col, lab, plusUp) {
+  c.strokeStyle = col || V.fg; c.lineWidth = 2.5; var up = plusUp === false ? -1 : 1;
+  c.beginPath(); c.moveTo(x - 15, y - 5 * up); c.lineTo(x + 15, y - 5 * up); c.stroke();
+  c.lineWidth = 4; c.beginPath(); c.moveTo(x - 8, y + 5 * up); c.lineTo(x + 8, y + 5 * up); c.stroke();
+  label(c, "+", x + 22, y - 9 * up, col || V.fg, { s: 12 });
+  if (lab) label(c, lab, x - 22, y, col || V.fg, { a: "right", s: 11.5, w: "500" });
+}
+
+/* =========================================================
+   01 CARGA Y CAMPO
+   ========================================================= */
+var clMode = "fuerza", clObj = [{ x: 0.25, y: 0.3 }, { x: 0.55, y: 0.3 }, { x: 0.4, y: 0.13 }], clDrag = -1, CLW = 0.8;
+var CL_ASK = {
+  fuerza: "Dos cargas de +5 μC a 30 cm. <b>¿Con qué fuerza se repelen? ¿Y si las acercas a la mitad?</b>",
+  campo: "El campo en un punto es la suma de los campos de cada carga. <b>Mueve el punto P: ¿hacia dónde apunta entre las dos cargas?</b>"
+};
+function clGeom() { var cv = $("clCanvas"), W = cv.clientWidth, H = cv.clientHeight, s = W / CLW; return { W: W, H: H, s: s, hw: H / s }; }
+function clField(px, py, q1, q2) {
+  var E = [0, 0], parts = [];
+  [[clObj[0], q1], [clObj[1], q2]].forEach(function (o) {
+    var dx = px - o[0].x, dy = py - o[0].y, r2 = dx * dx + dy * dy, r = Math.sqrt(r2);
+    if (r < 1e-4) { parts.push([0, 0]); return; }
+    var m = KC * o[1] * 1e-6 / r2; parts.push([m * dx / r, m * dy / r]); E[0] += m * dx / r; E[1] += m * dy / r;
+  });
+  return { E: E, parts: parts };
+}
+function drawCl() {
+  press("[data-cl]", "data-cl", clMode); $("clAsk").innerHTML = CL_ASK[clMode];
+  $("clHint").textContent = clMode === "campo" ? "arrastra las cargas o el punto P" : "arrastra las cargas";
+  var q1 = +$("clQ1").value, q2 = +$("clQ2").value;
+  $("clQ1o").textContent = sg(q1, 0) + " μC"; $("clQ2o").textContent = sg(q2, 0) + " μC";
+  var dx = clObj[1].x - clObj[0].x, dy = clObj[1].y - clObj[0].y, r = Math.hypot(dx, dy), F = KC * Math.abs(q1 * q2) * 1e-12 / (r * r);
+  var fe = clField(clObj[2].x, clObj[2].y, q1, q2), Em = Math.hypot(fe.E[0], fe.E[1]);
+  $("clF").textContent = q1 * q2 === 0 ? "0 N" : num(F, 2) + " N"; $("clR").textContent = fx(r * 100, 1) + " cm";
+  var tipo = q1 * q2 > 0 ? "repulsión" : q1 * q2 < 0 ? "atracción" : "sin fuerza"; $("clTipo").textContent = tipo; $("clTipo").className = "v " + (q1 * q2 > 0 ? "or" : q1 * q2 < 0 ? "cy" : "dim");
+  $("clE").parentNode.hidden = clMode !== "campo";
+  $("clE").textContent = Em < 1 ? "0 N/C" : sci(Em, 2) + " N/C";
+  if (clMode === "campo") note("clNote", "", "<b>Superposición:</b> en P se suma el campo de q₁ (" + sci(Math.hypot(fe.parts[0][0], fe.parts[0][1]) || 0, 2) + " N/C) y el de q₂ (" + sci(Math.hypot(fe.parts[1][0], fe.parts[1][1]) || 0, 2) + " N/C) como vectores. El campo sale de las cargas positivas y entra en las negativas; una carga q puesta en P sentiría F = q E.");
+  else if (q1 * q2 === 0) note("clNote", "", "<b>Una carga neutra no siente fuerza eléctrica.</b> Sube q₁ o q₂.");
+  else note("clNote", "", "<b>La fuerza va con 1/r²:</b> a la mitad de distancia, cuatro veces más fuerza. Las dos flechas son iguales y opuestas (tercera ley), aunque las cargas sean distintas. 1 μC = 10⁻⁶ C; un coulomb es una cantidad enorme de carga.");
+  var S = setup($("clCanvas")); if (!S) return; var c = S.c, W = S.w, H = S.h, s = W / CLW;
+  var X = function (x) { return x * s; }, Y = function (y) { return y * s; };
+  c.strokeStyle = rgba("line", .5); c.lineWidth = 1;
+  for (var gx = 0.1; gx < CLW; gx += 0.1) { c.beginPath(); c.moveTo(X(gx), 0); c.lineTo(X(gx), H); c.stroke(); }
+  for (var gy = 0.1; gy < H / s; gy += 0.1) { c.beginPath(); c.moveTo(0, Y(gy)); c.lineTo(W, Y(gy)); c.stroke(); }
+  label(c, "cuadrícula de 10 cm", W - 10, 14, V.dim, { a: "right", s: 10.5, w: "500" });
+  if (clMode === "campo") {
+    var step = Math.max(30, W / 18);
+    for (var yy = step / 2; yy < H; yy += step) for (var xx = step / 2; xx < W; xx += step) {
+      var f = clField(xx / s, yy / s, q1, q2), m = Math.hypot(f.E[0], f.E[1]); if (m < 1) continue;
+      var near = clObj.slice(0, 2).some(function (o) { return Math.hypot(X(o.x) - xx, Y(o.y) - yy) < 24 || (Math.abs(X(o.x) - xx) < 52 && Math.abs(Y(o.y) + 30 - yy) < 12); }) || Math.hypot(X(clObj[2].x) - xx, Y(clObj[2].y) - yy) < 16 || (xx < 250 && yy < 30) || (xx > W - 140 && yy < 26); if (near) continue;
+      var a = Math.max(.15, Math.min(.85, (Math.log10(m) - 4) / 3)), L = step * 0.38, ux = f.E[0] / m, uy = f.E[1] / m;
+      arrow(c, xx - ux * L / 2, yy - uy * L / 2, xx + ux * L / 2, yy + uy * L / 2, rgba("vi", a), 1.6);
+    }
+  } else if (q1 * q2 !== 0) {
+    var len = Math.min(140, 14 + 34 * Math.log10(1 + F * 10)), ux2 = dx / r, uy2 = dy / r, sgn = q1 * q2 > 0 ? 1 : -1;
+    arrow(c, X(clObj[1].x) + ux2 * 18 * sgn, Y(clObj[1].y) + uy2 * 18 * sgn, X(clObj[1].x) + ux2 * (18 + len) * sgn, Y(clObj[1].y) + uy2 * (18 + len) * sgn, V.acc, 3);
+    arrow(c, X(clObj[0].x) - ux2 * 18 * sgn, Y(clObj[0].y) - uy2 * 18 * sgn, X(clObj[0].x) - ux2 * (18 + len) * sgn, Y(clObj[0].y) - uy2 * (18 + len) * sgn, V.acc, 3);
+  }
+  c.setLineDash([4, 4]); c.strokeStyle = V.dim; c.lineWidth = 1; c.beginPath(); c.moveTo(X(clObj[0].x), Y(clObj[0].y)); c.lineTo(X(clObj[1].x), Y(clObj[1].y)); c.stroke(); c.setLineDash([]);
+  var mx = (X(clObj[0].x) + X(clObj[1].x)) / 2, my = (Y(clObj[0].y) + Y(clObj[1].y)) / 2, nx = -dy / r, ny = dx / r; if (ny > 0) { nx = -nx; ny = -ny; }
+  if (clMode !== "campo") label(c, "r = " + fx(r * 100, 1) + " cm", mx + nx * 16, my + ny * 16, V.dim, { s: 11, w: "500" });
+  [[clObj[0], q1, "q₁"], [clObj[1], q2, "q₂"]].forEach(function (o) {
+    var col = o[1] > 0 ? V.or : o[1] < 0 ? V.cy : V.dim, px = X(o[0].x), py = Y(o[0].y);
+    c.fillStyle = col; c.beginPath(); c.arc(px, py, 15, 0, Math.PI * 2); c.fill();
+    label(c, o[1] > 0 ? "+" : o[1] < 0 ? "−" : "0", px, py + 1, V.vp, { s: 17, w: "700" });
+    label(c, o[2] + " = " + sg(o[1], 0) + " μC", px, py + 30, col, { s: 11.5 });
+  });
+  if (clMode === "campo") {
+    var px = X(clObj[2].x), py = Y(clObj[2].y), lenOf = function (m) { return Math.min(110, 10 + 26 * Math.log10(1 + m / 1e4)); };
+    fe.parts.forEach(function (p, i) { var m = Math.hypot(p[0], p[1]); if (m < 1) return; var L = lenOf(m); arrow(c, px, py, px + p[0] / m * L, py + p[1] / m * L, i ? rgba("cy", .8) : rgba("or", .8), 2, [5, 4]); });
+    if (Em >= 1) { var L2 = lenOf(Em); arrow(c, px, py, px + fe.E[0] / Em * L2, py + fe.E[1] / Em * L2, V.acc, 3); }
+    c.fillStyle = V.fg; c.beginPath(); c.arc(px, py, 5, 0, Math.PI * 2); c.fill(); label(c, "P", px - 12, py - 12, V.fg, { s: 13 });
+    var lg = [["E₁", V.or], ["E₂", V.cy], ["E total", V.acc]], lx = 12;
+    c.fillStyle = V.vp; c.fillRect(0, 0, 236, 28); lg.forEach(function (g) { c.fillStyle = g[1]; c.fillRect(lx, 13, 14, 3); label(c, g[0], lx + 19, 15, V.fg, { a: "left", s: 11, w: "500" }); lx += 70; });
+  }
+}
+(function () {
+  var cv = $("clCanvas");
+  function pos(e) { var b = cv.getBoundingClientRect(), s = b.width / CLW; return { x: (e.clientX - b.left) / s, y: (e.clientY - b.top) / s, s: s, hw: b.height / s }; }
+  cv.addEventListener("pointerdown", function (e) {
+    var p = pos(e), best = -1, bd = 26 / p.s;
+    clObj.forEach(function (o, i) { if (i === 2 && clMode !== "campo") return; var d = Math.hypot(o.x - p.x, o.y - p.y); if (d < bd) { bd = d; best = i; } });
+    clDrag = best; if (best >= 0) { cv.setPointerCapture(e.pointerId); e.preventDefault(); }
+  });
+  cv.addEventListener("pointermove", function (e) {
+    if (clDrag < 0) return; var p = pos(e), m = 0.03;
+    var nx = Math.max(m, Math.min(CLW - m, p.x)), ny = Math.max(m, Math.min(p.hw - m, p.y));
+    if (clDrag < 2) { var o = clObj[1 - clDrag]; if (Math.hypot(nx - o.x, ny - o.y) < 0.04) return; }
+    clObj[clDrag].x = nx; clObj[clDrag].y = ny; press("#clPresets button", "data-p", ""); drawCl();
+  });
+  ["pointerup", "pointercancel"].forEach(function (ev) { cv.addEventListener(ev, function () { clDrag = -1; }); });
+})();
+document.querySelectorAll("[data-cl]").forEach(function (b) { b.addEventListener("click", function () { clMode = b.dataset.cl; drawCl(); }); });
+bind(["clQ1", "clQ2"], function () { press("#clPresets button", "data-p", ""); drawCl(); });
+document.querySelectorAll("#clPresets button").forEach(function (b) { b.addEventListener("click", function () {
+  var g = clGeom(), cy = Math.min(0.3, g.hw / 2), p = { iguales: [5, 5, 0.25, 0.55], opuestas: [5, -5, 0.25, 0.55], dipolo: [4, -4, 0.2, 0.6] }[b.dataset.p];
+  $("clQ1").value = p[0]; $("clQ2").value = p[1]; clObj[0] = { x: p[2], y: cy }; clObj[1] = { x: p[3], y: cy }; clObj[2] = { x: 0.4, y: b.dataset.p === "dipolo" ? cy : Math.max(0.05, cy - 0.17) };
+  if (b.dataset.p === "dipolo") { clMode = "campo"; }
+  drawCl(); press("#clPresets button", "data-p", b.dataset.p); }); });
+
+/* =========================================================
+   02 POTENCIAL Y VOLTAJE
+   ========================================================= */
+var poPart = "e";
+function drawPo() {
+  press("[data-po]", "data-po", poPart);
+  var Vp = +$("poV").value, d = +$("poD").value / 1000, f = +$("poX").value / 100, m = poPart === "e" ? ME : MP, dV = Vp * f, U = QE * dV, v = Math.sqrt(2 * U / m);
+  $("poVo").textContent = fx(Vp, 0) + " V"; $("poDo").textContent = fx(d * 1000, 0) + " mm"; $("poXo").textContent = fx(f * 100, 0) + " %";
+  $("poU").textContent = U === 0 ? "0 J" : sci(U, 2) + " J · " + fx(dV, 0) + " eV"; $("poDV").textContent = fx(dV, 1) + " V";
+  $("poE").textContent = num(Vp / d, 0) + " V/m"; $("poVel").textContent = v === 0 ? "0 m/s" : sci(v, 2) + " m/s"; $("poJC").textContent = fx(Vp, 0) + " J/C";
+  note("poNote", "", poPart === "e"
+    ? "<b>El voltaje es energía por unidad de carga:</b> 1 V = 1 J/C. Como una pelota que rueda cuesta abajo, el electrón (negativo) \"cae\" hacia la placa positiva y gana " + fx(dV, 0) + " eV. La masa no importa para la energía; sí para la rapidez."
+    : "<b>El protón gana la misma energía que el electrón</b> (" + fx(dV, 0) + " eV), pero es 1836 veces más pesado, así que va unas 43 veces más lento. La energía depende sólo de q y de ΔV.");
+  var S = setup($("poCanvas")); if (!S) return; var c = S.c, W = S.w, H = S.h;
+  var xl = W * 0.16, xr = W * 0.84, yt = H * 0.1, yb = H * 0.56, gTop = H * 0.68, gBot = H - 40;
+  c.fillStyle = rgba("acc", .06); c.fillRect(xl, yt, xr - xl, yb - yt);
+  for (var k = 1; k <= 4; k++) { var x = xl + (xr - xl) * k / 5; c.setLineDash([3, 5]); c.strokeStyle = rgba("vi", .7); c.lineWidth = 1; c.beginPath(); c.moveTo(x, yt); c.lineTo(x, yb); c.stroke(); c.setLineDash([]); label(c, fx(Vp * (1 - k / 5), 0) + " V", x, yt - 8 + (k % 2 ? 0 : 0), V.vi, { s: 10, w: "500" }); }
+  [0.25, 0.5, 0.75].forEach(function (t) { var y = yt + (yb - yt) * t; if (Vp > 0) arrow(c, xl + 14, y, xr - 14, y, rgba("cy", .55), 1.6); });
+  var hy0 = yt + (yb - yt) * 0.62 - 8, hy1 = hy0 + 16;
+  c.fillStyle = V.or; c.fillRect(xl - 9, yt - 4, 9, hy0 - yt + 4); c.fillRect(xl - 9, hy1, 9, yb + 4 - hy1);
+  c.fillStyle = V.cy; c.fillRect(xr, yt - 4, 9, hy0 - yt + 4); c.fillRect(xr, hy1, 9, yb + 4 - hy1);
+  label(c, "agujero", poPart === "e" ? xl - 14 : xr + 14, hy0 - 12, V.dim, { a: poPart === "e" ? "right" : "left", s: 10, w: "500" });
+  label(c, "+ " + fx(Vp, 0) + " V", xl - 4, yb + 16, V.or, { s: 12 }); label(c, "− 0 V", xr + 4, yb + 16, V.cy, { s: 12 });
+  label(c, "E", (xl + xr) / 2, yt + (yb - yt) * 0.25 - 10, V.cy, { s: 12 });
+  var startX = poPart === "e" ? xr - 16 : xl + 16, endX = poPart === "e" ? xl + 16 : xr - 16, px = startX + (endX - startX) * f, py = yt + (yb - yt) * 0.62;
+  c.setLineDash([2, 4]); c.strokeStyle = V.dim; c.beginPath(); c.moveTo(startX, py); c.lineTo(px, py); c.stroke(); c.setLineDash([]);
+  if (f > 0 && Vp > 0) arrow(c, px, py, px + (endX > startX ? 1 : -1) * (14 + 50 * Math.sqrt(f * Vp / 400)), py, V.acc, 2.5);
+  dot(c, px, py, 10, poPart === "e" ? V.cy : V.or); label(c, poPart === "e" ? "−" : "+", px, py + 1, V.vp, { s: 14, w: "700" });
+  label(c, "d = " + fx(d * 1000, 0) + " mm", (xl + xr) / 2, yb + 16, V.dim, { s: 11, w: "500" });
+  /* analogía: potencial como altura */
+  var hy = function (xx) { return gTop + (gBot - gTop) * (xx - xl) / (xr - xl); };
+  label(c, poPart === "e" ? "para el electrón, la energía potencial es −eV: la cuesta va al revés" : "energía potencial del protón: q V, como una altura", W / 2, gTop - 14, V.dim, { s: 10.5, w: "500" });
+  c.strokeStyle = V.dim; c.lineWidth = 2; c.beginPath();
+  if (poPart === "e") { c.moveTo(xl, gBot); c.lineTo(xr, gTop); } else { c.moveTo(xl, gTop); c.lineTo(xr, gBot); } c.stroke();
+  hatch(c, xl, gBot, xr - xl, 8);
+  var by = poPart === "e" ? gBot - (gBot - gTop) * (px - xl) / (xr - xl) : hy(px);
+  dot(c, px, by - 8, 7, poPart === "e" ? V.cy : V.or);
+}
+document.querySelectorAll("[data-po]").forEach(function (b) { b.addEventListener("click", function () { poPart = b.dataset.po; drawPo(); }); });
+bind(["poV", "poD", "poX"], drawPo);
+
+/* =========================================================
+   03 LEY DE OHM
+   ========================================================= */
+var ohMode = "ohm", ohO = null, ohRaf = 0, ohPh = 0, ohLast = 0;
+var RHO = { cobre: 1.68e-8, aluminio: 2.65e-8, hierro: 9.7e-8, nicromo: 1.10e-6 }, GAUGE = [0.5, 0.75, 1, 1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95];
+function ohCalc() {
+  if (ohMode === "ohm") {
+    var Vv = +$("ohV").value, R = +$("ohR").value, I = Vv / R;
+    $("ohVo").textContent = fx(Vv, 0) + " V"; $("ohRo").textContent = fx(R, 0) + " Ω";
+    $("ohI").textContent = Amp(I); $("ohQ").textContent = fx(I * 60, 1) + " C"; $("ohNe").textContent = I === 0 ? "0" : sci(I / QE, 2) + " /s";
+    note("ohNote", "", "<b>La corriente es proporcional al voltaje:</b> al duplicar V se duplica I; al duplicar R, la corriente baja a la mitad. 1 A es 1 coulomb por segundo, unos 6.24 × 10¹⁸ electrones cada segundo.");
+    return { I: I, speed: Math.min(1, I / 6) };
+  }
+  var mat = $("ohMat").value, L = +$("ohL").value / 10, A = GAUGE[+$("ohA").value], Ic = +$("ohIc").value, Rw = RHO[mat] * L / (A * 1e-6);
+  $("ohLo").textContent = fx(L, 1) + " m"; $("ohAo").textContent = fx(A, A < 1 ? 2 : A < 10 ? 1 : 0) + " mm²"; $("ohIco").textContent = fx(Ic, 0) + " A";
+  $("ohRr").textContent = Ohm(Rw); $("ohDrop").textContent = Volt(Ic * Rw); $("ohHeat").textContent = Pw(Ic * Ic * Rw);
+  var hot = Ic * Ic * Rw / L > 50;
+  if ($("ohMat").value === "nicromo") note("ohNote", hot ? "hot" : "", "<b>Así funciona una parrilla o un tostador:</b> el nicromo tiene una resistividad 65 veces mayor que la del cobre y se pone al rojo a propósito. Aquí sí se quiere convertir la energía eléctrica en calor.");
+  else note("ohNote", hot ? "hot" : "", hot ? "<b>Demasiado calor por metro (" + fx(Ic * Ic * Rw / L, 0) + " W/m):</b> el aislante se derretiría. Hace falta más sección o menos corriente; por eso los cables de alta corriente son gruesos." : "<b>R = ρ L / A:</b> el doble de largo, el doble de resistencia; el doble de sección, la mitad. El cobre conduce mejor que el aluminio, pero el aluminio pesa la tercera parte, así que a veces conviene.");
+  return { I: Ic, speed: Math.min(1, Ic / 200), R: Rw, L: L, A: A };
+}
+function drawOh(step) {
+  press("[data-oh]", "data-oh", ohMode); $("ohOhm").hidden = ohMode !== "ohm"; $("ohRho").hidden = ohMode !== "rho";
+  if (!step || !ohO) ohO = ohCalc(); var o = ohO, S = setup($("ohCanvas")); if (!S) return; var c = S.c, W = S.w, H = S.h;
+  if (step) { var now = performance.now(), dt = ohLast ? Math.min(50, now - ohLast) : 16; ohLast = now; ohPh += dt / 1000 * 0.25 * o.speed; }
+  if (ohMode === "ohm") {
+    var x0 = W * 0.16, x1 = W * 0.84, y0 = H * 0.16, y1 = H * 0.56, per = 2 * (x1 - x0) + 2 * (y1 - y0);
+    wire(c, [[x0, y0 + 40], [x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0 + 80]], V.fg, 2);
+    c.fillStyle = V.vp; c.fillRect(x0 - 20, y0 + 40, 40, 40); source(c, x0, y0 + 60, V.acc, fx(+$("ohV").value, 0) + " V");
+    c.fillStyle = V.vp; c.fillRect(x1 - 14, (y0 + y1) / 2 - 40, 28, 80); resistor(c, x1, (y0 + y1) / 2 - 40, x1, (y0 + y1) / 2 + 40, V.or, 2.2);
+    label(c, "R = " + fx(+$("ohR").value, 0) + " Ω", x1 - 16, (y0 + y1) / 2, V.or, { a: "right", s: 12 });
+    var n = 26;
+    for (var i = 0; i < n; i++) {
+      var t = ((i / n + ohPh) % 1) * per, px, py;
+      if (t < x1 - x0) { px = x0 + t; py = y0; } else if (t < (x1 - x0) + (y1 - y0)) { px = x1; py = y0 + t - (x1 - x0); } else if (t < 2 * (x1 - x0) + (y1 - y0)) { px = x1 - (t - (x1 - x0) - (y1 - y0)); py = y1; } else { px = x0; py = y1 - (t - 2 * (x1 - x0) - (y1 - y0)); }
+      if (px === x0 && py > y0 + 34 && py < y0 + 86) continue;
+      dot(c, px, py, 3.2, rgba("cy", o.I > 0 ? .9 : .35));
+    }
+    arrow(c, (x0 + x1) / 2 - 20, y0 - 16, (x0 + x1) / 2 + 20, y0 - 16, V.acc, 2.2); label(c, "I = " + Amp(o.I), (x0 + x1) / 2, y0 - 32, V.acc, { s: 12.5 });
+    /* gráfica V–I */
+    var gx0 = W * 0.18, gx1 = W * 0.82, gy0 = H - 40, gy1 = H * 0.68, imax = 12;
+    axesTicks(c, gx0, gy0, gx1, gy1, 24, imax, "V [V]", "I [A]", function (k) { return fx(k, 0); }, function (k) { return fx(k, 0); });
+    var R = +$("ohR").value, Vv = +$("ohV").value, Ix = function (vv) { return gy0 - Math.min(imax, vv / R) / imax * (gy0 - gy1); };
+    c.strokeStyle = V.acc; c.lineWidth = 2.5; c.beginPath(); c.moveTo(gx0, gy0); var vend = Math.min(24, imax * R); c.lineTo(gx0 + vend / 24 * (gx1 - gx0), Ix(vend)); c.stroke();
+    dot(c, gx0 + Vv / 24 * (gx1 - gx0), Ix(Vv), 5, V.fg);
+    label(c, "pendiente 1/R", gx1 - 4, gy1 + 10, V.dim, { a: "right", s: 10.5, w: "500" });
+  } else {
+    var wl = W * 0.12, wr = W * 0.12 + (W * 0.76) * Math.min(1, o.L / 10), cy = H * 0.36, th = 6 + 30 * Math.sqrt(o.A / 95);
+    var heat = Math.min(1, o.I * o.I * o.R / o.L / 60);
+    c.fillStyle = heat > 0.05 ? "rgba(" + V.noRgb + "," + (0.15 + 0.6 * heat) + ")" : rgba("acc", .18); rr(c, wl, cy - th, wr - wl, 2 * th, th); c.fill();
+    c.strokeStyle = $("ohMat").value === "cobre" ? V.or : $("ohMat").value === "nicromo" ? V.vi : V.dim; c.lineWidth = 2; rr(c, wl, cy - th, wr - wl, 2 * th, th); c.stroke();
+    c.fillStyle = V.panel; c.beginPath(); c.ellipse(wl, cy, th * 0.45, th, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+    var nd = Math.round(10 + (wr - wl) / 14);
+    for (var j = 0; j < nd; j++) { var u = ((j * 0.618) % 1 + ohPh * 3) % 1, vv = ((j * 0.37) % 1) * 1.6 - 0.8; dot(c, wl + 6 + u * (wr - wl - 12), cy + vv * th * 0.7, 2.6, rgba("cy", o.I > 0 ? .85 : .35)); }
+    label(c, "L = " + fx(o.L, 1) + " m", (wl + wr) / 2, cy + th + 18, V.dim, { s: 11.5, w: "500" });
+    label(c, "A = " + fx(o.A, o.A < 1 ? 2 : o.A < 10 ? 1 : 0) + " mm²", wl, cy - th - 14, V.dim, { a: "left", s: 11.5, w: "500" });
+    if (o.I > 0) { arrow(c, wl - 40, cy, wl - 14, cy, V.acc, 2.4); label(c, fx(o.I, 0) + " A", wl - 40, cy + 16, V.acc, { a: "left", s: 11.5 }); }
+    /* comparativa de pérdidas por metro */
+    var bx = W * 0.12, bw = W * 0.76, by = H * 0.7;
+    label(c, "calor por metro de cable", bx, by - 16, V.dim, { a: "left", s: 11, w: "500" });
+    c.fillStyle = V.panel; c.strokeStyle = V.line; c.lineWidth = 1; c.fillRect(bx, by, bw, 16); c.strokeRect(bx, by, bw, 16);
+    var wpm = o.I * o.I * o.R / o.L; c.fillStyle = wpm > 50 ? V.no : V.or; c.fillRect(bx, by, bw * Math.min(1, wpm / 100), 16);
+    label(c, fx(wpm, wpm < 10 ? 1 : 0) + " W/m", bx + bw, by + 32, wpm > 50 ? V.no : V.fg, { a: "right", s: 12 });
+    label(c, "0", bx, by + 32, V.dim, { a: "left", s: 10.5, w: "500" }); label(c, "límite aprox. 50 W/m", bx + bw * 0.5, by + 32, V.dim, { s: 10.5, w: "500" });
+    c.setLineDash([3, 3]); c.strokeStyle = V.no; c.beginPath(); c.moveTo(bx + bw * 0.5, by - 4); c.lineTo(bx + bw * 0.5, by + 20); c.stroke(); c.setLineDash([]);
+  }
+}
+function ohLoop() { if (cur !== "ohm" || REDUCED) { ohRaf = 0; ohLast = 0; return; } drawOh(true); ohRaf = requestAnimationFrame(ohLoop); }
+function drawOhEntry() { drawOh(false); if (!REDUCED && !ohRaf) ohRaf = requestAnimationFrame(ohLoop); }
+document.querySelectorAll("[data-oh]").forEach(function (b) { b.addEventListener("click", function () { ohMode = b.dataset.oh; drawOh(false); }); });
+bind(["ohV", "ohR", "ohL", "ohA", "ohIc"], function () { drawOh(false); }); $("ohMat").addEventListener("change", function () { drawOh(false); });
+document.querySelectorAll("#ohPresets button").forEach(function (b) { b.addEventListener("click", function () {
+  var p = { auto: ["cobre", 60, 9, 200], casa: ["cobre", 100, 4, 15], parrilla: ["nicromo", 5, 0, 10] }[b.dataset.p];
+  $("ohMat").value = p[0]; $("ohL").value = p[1]; $("ohA").value = p[2]; $("ohIc").value = p[3]; drawOh(false); }); });
+
+/* =========================================================
+   04 POTENCIA Y ENERGÍA
+   ========================================================= */
+var PW_IMIN = 0.01, PW_IMAX = 500, PW_DEV = { led: [127, 0.08, "Foco LED"], plancha: [127, 9.45, "Plancha"], casa: [240, 30, "Cargador en casa"], rapida: [400, 125, "Carga rápida"], motor: [360, 333.3, "Motor del auto"] };
+function pwI(k) { return PW_IMIN * Math.pow(PW_IMAX / PW_IMIN, k / 1000); }
+function pwK(i) { return Math.round(Math.log(i / PW_IMIN) / Math.log(PW_IMAX / PW_IMIN) * 1000); }
+function drawPw() {
+  var Vv = +$("pwV").value, I = pwI(+$("pwI").value), t = +$("pwT").value / 10, cost = parseFloat($("pwC").value), P = Vv * I, E = P * t / 1000;
+  $("pwVo").textContent = fx(Vv, 0) + " V"; $("pwIo").textContent = Amp(I); $("pwTo").textContent = hrs(t);
+  $("pwP").textContent = Pw(P); $("pwE").textContent = fx(E, E < 1 ? 3 : E < 10 ? 2 : 1) + " kWh · " + fx(E * 3.6, E < 1 ? 3 : 1) + " MJ";
+  $("pwCost").textContent = isFinite(cost) && cost >= 0 ? "$" + fx(E * cost, E * cost < 10 ? 2 : 0) : "—";
+  $("pwR").textContent = Ohm(Vv / I); $("pwFill").textContent = hrs(60000 / P);
+  note("pwNote", "", "<b>P = V I es la rapidez con que se entrega energía;</b> la energía es potencia por tiempo. El kWh es una unidad de energía: 1 kWh = 3.6 MJ. Con " + Pw(P) + " durante " + hrs(t) + " se usan " + fx(E, E < 1 ? 3 : 2) + " kWh. Un auto eléctrico gasta unos 0.15 kWh por kilómetro.");
+  var S = setup($("pwCanvas")); if (!S) return; var c = S.c, W = S.w, H = S.h;
+  var x0 = 40, x1 = W - 30, y = H * 0.36, lmin = 0, lmax = 6, X = function (p) { return x0 + (Math.log10(Math.max(1, p)) - lmin) / (lmax - lmin) * (x1 - x0); };
+  label(c, "potencia", x0, 22, V.dim, { a: "left", s: 11, w: "500" });
+  c.strokeStyle = V.dim; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke();
+  ["1 W", "10 W", "100 W", "1 kW", "10 kW", "100 kW", "1 MW"].forEach(function (s, k) { var px = x0 + k / 6 * (x1 - x0); c.beginPath(); c.moveTo(px, y - 6); c.lineTo(px, y + 6); c.stroke(); label(c, s, px, y + 18, V.dim, { s: 10.5, w: "500" }); });
+  var keys = Object.keys(PW_DEV);
+  keys.forEach(function (k, i) { var d = PW_DEV[k], px = X(d[0] * d[1]), up = i % 2 === 0, ly = up ? y - 44 : y - 70; c.strokeStyle = rgba("line", 1); c.beginPath(); c.moveTo(px, y - 4); c.lineTo(px, ly + 8); c.stroke(); label(c, d[2], px, ly, V.dim, { s: 10.5, w: "500", a: px > W - 70 ? "right" : px < 70 ? "left" : "center" }); });
+  var pp = X(P); c.fillStyle = V.acc; c.beginPath(); c.moveTo(pp, y - 2); c.lineTo(pp - 8, y - 16); c.lineTo(pp + 8, y - 16); c.closePath(); c.fill();
+  label(c, Pw(P), pp, y + 40, V.acc, { s: 13, a: pp > W - 60 ? "right" : pp < 60 ? "left" : "center" });
+  /* batería de 60 kWh */
+  var bx = W * 0.14, bw = W * 0.66, by = H * 0.68, bh = H * 0.14, frac = Math.min(1, E / 60);
+  label(c, "energía usada frente a la batería del auto (60 kWh)", bx, by - 14, V.dim, { a: "left", s: 11, w: "500" });
+  c.fillStyle = V.panel; c.strokeStyle = V.fg; c.lineWidth = 2; rr(c, bx, by, bw, bh, 6); c.fill(); c.stroke(); c.fillStyle = V.fg; c.fillRect(bx + bw, by + bh * 0.3, 8, bh * 0.4);
+  c.fillStyle = rgba("cy", .55); if (frac > 0) { rr(c, bx + 3, by + 3, Math.max(2, (bw - 6) * frac), bh - 6, 4); c.fill(); }
+  label(c, fx(E / 60 * 100, E / 60 * 100 < 1 ? 2 : 1) + " %", bx + bw + 20, by + bh / 2, V.cy, { a: "left", s: 13 });
+}
+bind(["pwV", "pwI", "pwT", "pwC"], function () { press("#pwPresets button", "data-p", ""); drawPw(); });
+document.querySelectorAll("#pwPresets button").forEach(function (b) { b.addEventListener("click", function () {
+  var d = PW_DEV[b.dataset.p]; $("pwV").value = d[0]; $("pwI").value = pwK(d[1]); drawPw(); press("#pwPresets button", "data-p", b.dataset.p); }); });
+$("pwI").value = pwK(30);
+
+/* =========================================================
+   05 PÉRDIDAS POR JOULE
+   ========================================================= */
+function drawJl() {
+  var Vs = +$("jlV").value, P = +$("jlP").value * 1000, R = +$("jlR").value / 1000, I = P / Vs, loss = I * I * R, drop = I * R, pct = loss / P * 100, imp = drop >= Vs || loss >= P;
+  $("jlVo").textContent = fx(Vs, 0) + " V"; $("jlPo").textContent = fx(P / 1000, 0) + " kW"; $("jlRo").textContent = fx(R * 1000, 0) + " mΩ";
+  press("#jlPresets button", "data-v", Vs);
+  $("jlI").textContent = Amp(I); $("jlLoss").textContent = Pw(loss); $("jlPct").textContent = imp ? "más del 100 %" : fx(pct, pct < 1 ? 2 : 1) + " %"; $("jlDrop").textContent = Volt(drop) + (imp ? " ≥ " + fx(Vs, 0) + " V" : "");
+  $("jlPct").className = "v " + (imp ? "no" : pct > 5 ? "or" : "ok");
+  if (imp) note("jlNote", "hot", "<b>Imposible:</b> harían falta " + Amp(I) + " y sólo los cables se comerían " + Volt(drop) + ", más de los " + fx(Vs, 0) + " V de la fuente. A 12 V un auto eléctrico necesitaría cables del grosor de un brazo.");
+  else if (pct > 5) note("jlNote", "hot", "<b>Se pierde " + fx(pct, 1) + " %</b> de la potencia en calentar cables. Con P fija, I = P/V; la pérdida I²R crece con el cuadrado de la corriente.");
+  else note("jlNote", "good", "<b>Pérdida = (P/V)² R:</b> si el voltaje se multiplica por 30 (de 12 a 360 V), la pérdida se divide entre 900. Por eso los autos eléctricos usan 360–800 V y las líneas de transmisión cientos de kilovolts.");
+  var S = setup($("jlCanvas")); if (!S) return; var c = S.c, W = S.w, H = S.h;
+  var bx = W * 0.14, mx = W * 0.86, yT = Math.max(56, H * 0.14), yB = H * 0.4, th = Math.max(1.5, Math.min(30, 1.5 + 2.2 * Math.sqrt(I / 10))), heat = Math.min(1, pct / 15);
+  var cab = imp ? V.no : "rgba(" + (heat > 0.05 ? V.noRgb : V.accRgb) + "," + (0.35 + 0.6 * Math.max(heat, .2)) + ")";
+  c.strokeStyle = cab; c.lineWidth = th; c.lineCap = "round";
+  c.beginPath(); c.moveTo(bx + 30, yT); c.lineTo(mx - 30, yT); c.stroke(); c.beginPath(); c.moveTo(bx + 30, yB); c.lineTo(mx - 30, yB); c.stroke(); c.lineCap = "butt";
+  box(c, bx, (yT + yB) / 2, 64, yB - yT + 24, V.acc, ""); label(c, "batería", bx, (yT + yB) / 2 - 8, V.fg, { s: 11.5 }); label(c, fx(Vs, 0) + " V", bx, (yT + yB) / 2 + 10, V.acc, { s: 12 });
+  c.fillStyle = V.panel; c.strokeStyle = V.fg; c.lineWidth = 2; c.beginPath(); c.arc(mx, (yT + yB) / 2, 32, 0, Math.PI * 2); c.fill(); c.stroke(); label(c, "motor", mx, (yT + yB) / 2 - 7, V.fg, { s: 11.5 }); label(c, fx(P / 1000, 0) + " kW", mx, (yT + yB) / 2 + 10, V.dim, { s: 11, w: "500" });
+  arrow(c, W / 2 - 24, yT - th / 2 - 12, W / 2 + 24, yT - th / 2 - 12, V.acc, 2.2); label(c, "I = " + Amp(I), W / 2, yT - th / 2 - 28, V.acc, { s: 12.5 });
+  label(c, "calor: " + Pw(loss), W / 2, (yT + yB) / 2, imp || pct > 5 ? V.no : V.dim, { s: 12 });
+  /* curva de pérdida contra voltaje */
+  var gx0 = 58, gx1 = W - 24, gy0 = H - 34, gy1 = H * 0.56, lv0 = Math.log10(12), lv1 = Math.log10(800), ymax = 20;
+  var GX = function (v) { return gx0 + (Math.log10(v) - lv0) / (lv1 - lv0) * (gx1 - gx0); }, GY = function (p) { return gy0 - Math.min(ymax, p) / ymax * (gy0 - gy1); };
+  c.strokeStyle = V.line; c.lineWidth = 1; c.font = "10.5px " + MONO; c.fillStyle = V.dim; c.textAlign = "right"; c.textBaseline = "middle";
+  [0, 5, 10, 15, 20].forEach(function (p) { c.beginPath(); c.moveTo(gx0, GY(p)); c.lineTo(gx1, GY(p)); c.stroke(); c.fillText(p + " %", gx0 - 6, GY(p)); });
+  c.textAlign = "center"; c.textBaseline = "top";
+  [12, 24, 48, 100, 200, 360, 800].forEach(function (v) { c.beginPath(); c.moveTo(GX(v), gy0); c.lineTo(GX(v), gy1); c.stroke(); c.fillText(String(v), GX(v), gy0 + 5); });
+  label(c, "voltaje del sistema [V]", gx1, gy0 + 20, V.dim, { a: "right", b: "top", s: 11, w: "500" }); label(c, "pérdida", gx0 + 6, gy1 - 4, V.dim, { a: "left", b: "bottom", s: 11, w: "500" });
+  c.save(); c.beginPath(); c.rect(gx0, gy1 - 2, gx1 - gx0, gy0 - gy1 + 2); c.clip();
+  c.strokeStyle = V.or; c.lineWidth = 2.5; c.beginPath();
+  for (var i = 0; i <= 120; i++) { var v = Math.pow(10, lv0 + (lv1 - lv0) * i / 120), pl = P * R / (v * v) * 100; if (i) c.lineTo(GX(v), GY(pl)); else c.moveTo(GX(v), GY(pl)); }
+  c.stroke(); c.restore();
+  var py = GY(imp ? ymax : pct); dot(c, GX(Vs), py, 5.5, imp ? V.no : V.acc);
+  if (pct > ymax || imp) label(c, "fuera de escala", GX(Vs) + 10, py + 16, V.no, { a: "left", s: 11 });
+}
+bind(["jlV", "jlP", "jlR"], drawJl);
+document.querySelectorAll("#jlPresets button").forEach(function (b) { b.addEventListener("click", function () { $("jlV").value = b.dataset.v; drawJl(); }); });
+
+/* =========================================================
+   06 SERIE Y PARALELO
+   ========================================================= */
+var spMode = "mixto";
+var SP_ASK = {
+  serie: "Tres resistencias una tras otra. <b>¿Por todas pasa la misma corriente o el mismo voltaje?</b>",
+  paralelo: "Tres resistencias lado a lado, como los aparatos de una casa. <b>¿La resistencia total es mayor o menor que la más chica?</b>",
+  mixto: "R₁ en serie con R₂ y R₃ en paralelo. <b>Con 2, 3 y 6 Ω a 12 V, ¿cuánta corriente pasa por cada una?</b>"
+};
+function drawSp() {
+  press("[data-sp]", "data-sp", spMode); $("spAsk").innerHTML = SP_ASK[spMode];
+  var Vv = +$("spV").value, R = [+$("spR1").value, +$("spR2").value, +$("spR3").value], Req, Vr = [], Ir = [];
+  $("spVo").textContent = fx(Vv, 0) + " V"; [0, 1, 2].forEach(function (k) { $("spR" + (k + 1) + "o").textContent = fx(R[k], 0) + " Ω"; });
+  if (spMode === "serie") { Req = R[0] + R[1] + R[2]; var Is = Vv / Req; Ir = [Is, Is, Is]; Vr = R.map(function (r) { return Is * r; }); $("spReqK").innerHTML = "R_eq &nbsp;<em>R₁ + R₂ + R₃</em>"; }
+  else if (spMode === "paralelo") { Req = 1 / (1 / R[0] + 1 / R[1] + 1 / R[2]); Vr = [Vv, Vv, Vv]; Ir = R.map(function (r) { return Vv / r; }); $("spReqK").innerHTML = "R_eq &nbsp;<em>1/R = 1/R₁ + 1/R₂ + 1/R₃</em>"; }
+  else { var R23 = 1 / (1 / R[1] + 1 / R[2]); Req = R[0] + R23; var Im = Vv / Req, V23 = Im * R23; Ir = [Im, V23 / R[1], V23 / R[2]]; Vr = [Im * R[0], V23, V23]; $("spReqK").innerHTML = "R_eq &nbsp;<em>R₁ + R₂ ∥ R₃</em>"; }
+  var It = Vv / Req;
+  $("spReq").textContent = Ohm(Req); $("spI").textContent = Amp(It);
+  [0, 1, 2].forEach(function (k) { $("spX" + (k + 1)).textContent = Volt(Vr[k]) + " · " + Amp(Ir[k]) + " · " + Pw(Vr[k] * Ir[k]); });
+  if (spMode === "serie") note("spNote", "", "<b>En serie la corriente es la misma en todas</b> y el voltaje se reparte en proporción a cada resistencia: " + Volt(Vr[0]) + " + " + Volt(Vr[1]) + " + " + Volt(Vr[2]) + " = " + fx(Vv, 0) + " V. Si una se abre, se apaga todo.");
+  else if (spMode === "paralelo") note("spNote", "", "<b>En paralelo todas tienen el mismo voltaje</b> y la corriente se reparte: la menor resistencia lleva más. R_eq (" + Ohm(Req) + ") siempre es menor que la más pequeña. Así se conectan los aparatos de una casa y las celdas en paralelo de un paquete.");
+  else note("spNote", "", "<b>Se reduce por partes:</b> primero el paralelo, R₂₃ = " + Ohm(1 / (1 / R[1] + 1 / R[2])) + "; luego la serie con R₁. La corriente que sale de la fuente (" + Amp(It) + ") se divide en el nodo: " + Amp(Ir[1]) + " + " + Amp(Ir[2]) + ".");
+  var S = setup($("spCanvas")); if (!S) return; var c = S.c, W = S.w, H = S.h, nar = W < 520;
+  var x0 = W * 0.12, x1 = W * 0.9, yT = H * 0.2, yB = H * 0.82, ym = (yT + yB) / 2;
+  function rlab(k, x, y, a) { label(c, "R" + "₁₂₃"[k] + " = " + fx(R[k], 0) + " Ω", x, y - 9, V.or, { s: 11.5, a: a || "center" }); label(c, Volt(Vr[k]) + " · " + Amp(Ir[k]), x, y + 9, V.cy, { s: nar ? 10.5 : 11, w: "500", a: a || "center" }); }
+  wire(c, [[x0, ym - 22], [x0, yT], [x0 + 10, yT]]); wire(c, [[x0, ym + 22], [x0, yB], [x1, yB]]);
+  c.fillStyle = V.vp; source(c, x0, ym, V.acc, ""); label(c, fx(Vv, 0) + " V", x0 + 26, ym + 14, V.acc, { a: "left", s: 12 });
+  arrow(c, x0 + 14, yT - 14, x0 + 50, yT - 14, V.acc, 2); label(c, Amp(It), x0 + 56, yT - 14, V.acc, { a: "left", s: 12 });
+  if (spMode === "serie") {
+    var seg = (x1 - x0 - 10) / 2;
+    resistor(c, x0 + 10, yT, x0 + 10 + seg, yT, V.or); resistor(c, x0 + 10 + seg, yT, x1, yT, V.or);
+    wire(c, [[x1, yT], [x1, yT + 20]]); resistor(c, x1, yT + 20, x1, yB, V.or);
+    rlab(0, x0 + 10 + seg / 2, yT + 34); rlab(1, x0 + 10 + seg * 1.5, yT + 34); rlab(2, x1 - 14, (yT + yB) / 2 + 10, "right");
+  } else {
+    var xa = spMode === "mixto" ? x0 + (x1 - x0) * 0.42 : x0 + (x1 - x0) * 0.34, cols = spMode === "mixto" ? [xa + (x1 - xa) * (nar ? 0.16 : 0.3), x1] : [xa, xa + (x1 - xa) * 0.5, x1], idx = spMode === "mixto" ? [1, 2] : [0, 1, 2];
+    if (spMode === "mixto") { resistor(c, x0 + 10, yT, xa, yT, V.or); rlab(0, (x0 + 10 + xa) / 2, yT + 34); wire(c, [[xa, yT], [x1, yT]]); }
+    else wire(c, [[x0 + 10, yT], [x1, yT]]);
+    cols.forEach(function (cx, i) { resistor(c, cx, yT, cx, yB, V.or); rlab(idx[i], cx - 14, ym + ((spMode === "mixto" ? i + 1 : i) % 2 ? 26 : -26), "right"); dot(c, cx, yT, 3.5, V.fg); dot(c, cx, yB, 3.5, V.fg); });
+  }
+}
+document.querySelectorAll("[data-sp]").forEach(function (b) { b.addEventListener("click", function () { spMode = b.dataset.sp; drawSp(); }); });
+bind(["spV", "spR1", "spR2", "spR3"], drawSp);
+
+/* =========================================================
+   07 KIRCHHOFF
+   ========================================================= */
+function drawKi() {
+  var E1 = +$("kiE1").value / 10, E2 = +$("kiE2").value / 10, R1 = +$("kiR1").value / 100, R2 = +$("kiR2").value / 100, R3 = +$("kiR3").value / 10;
+  $("kiE1o").textContent = fx(E1, 1) + " V"; $("kiE2o").textContent = fx(E2, 1) + " V"; $("kiR1o").textContent = Ohm(R1); $("kiR2o").textContent = Ohm(R2); $("kiR3o").textContent = Ohm(R3);
+  var VA = (E1 / R1 + E2 / R2) / (1 / R1 + 1 / R2 + 1 / R3), I1 = (E1 - VA) / R1, I2 = (E2 - VA) / R2, I3 = VA / R3;
+  var A2 = function (x) { return sg(x, 2) + " A"; };
+  $("kiVA").textContent = fx(VA, 2) + " V"; $("kiI1").textContent = A2(I1); $("kiI2").textContent = A2(I2) + (I2 < -0.005 ? " · se carga" : I2 > 0.005 ? " · se descarga" : ""); $("kiI3").textContent = A2(I3);
+  $("kiKCL").textContent = fx(Math.abs(I1 + I2 - I3) < 5e-4 ? 0 : I1 + I2 - I3, 2) + " A ✓"; var kvl = E1 - I1 * R1 - I3 * R3; $("kiKVL").textContent = fx(Math.abs(kvl) < 5e-4 ? 0 : kvl, 2) + " V ✓";
+  if (I2 < -0.005) note("kiNote", "good", "<b>I₂ salió negativa:</b> la corriente va al revés de como se supuso, es decir, <b>entra</b> a la batería y la está cargando. El convertidor da " + Amp(I1) + ": " + Amp(I3) + " para la carga y " + Amp(-I2) + " para la batería. Suponer un sentido y dejar que el signo corrija es la forma normal de usar Kirchhoff.");
+  else if (I1 < -0.005) note("kiNote", "hot", "<b>I₁ negativa:</b> la batería empuja corriente hacia el convertidor. Un convertidor real tiene un diodo o control que lo impide; aquí se ve por qué hace falta.");
+  else note("kiNote", "", "<b>Ley de nodos:</b> lo que entra a A sale de A (I₁ + I₂ = I₃). <b>Ley de mallas:</b> en cualquier recorrido cerrado las subidas de voltaje igualan a las caídas. Aquí la batería ayuda al convertidor con " + Amp(I2) + ".");
+  var S = setup($("kiCanvas")); if (!S) return; var c = S.c, W = S.w, H = S.h, nar = W < 520;
+  var xL = W * 0.16, xM = W * 0.5, xR = W * 0.84, yT = H * 0.2, yB = H * 0.8, ym = (yT + yB) / 2;
+  wire(c, [[xL, yT], [xR, yT]]); wire(c, [[xL, yB], [xR, yB]]);
+  [[xL, E1, R1, V.or, "ε₁", I1], [xR, E2, R2, V.vi, "ε₂", I2]].forEach(function (b, i) {
+    var x = b[0], ys = ym + 34, yr0 = yT, yr1 = ym - 6;
+    resistor(c, x, yr0, x, yr1, V.dim); wire(c, [[x, yr1], [x, ys - 6]]); wire(c, [[x, ys + 6], [x, yB]]);
+    c.fillStyle = V.vp; source(c, x, ys, b[3], "");
+    label(c, b[4] + " = " + fx(b[1], 1) + " V", i ? x - 26 : x + 26, ys + 22, b[3], { a: i ? "right" : "left", s: 11.5 });
+    label(c, "R" + (i ? "₂" : "₁") + " = " + Ohm(b[2]), i ? x - 14 : x + 14, (yr0 + yr1) / 2, V.dim, { a: i ? "right" : "left", s: 11, w: "500" });
+    var up = b[5] >= 0, ax = i ? x + 22 : x - 22, L = Math.min(52, 14 + 6 * Math.sqrt(Math.abs(b[5])));
+    if (Math.abs(b[5]) > 0.005) arrow(c, ax, (yT + ym) / 2 + (up ? L / 2 : -L / 2), ax, (yT + ym) / 2 + (up ? -L / 2 : L / 2), b[3], 2.5);
+    label(c, "I" + (i ? "₂" : "₁") + " = " + sg(b[5], 2) + " A", i ? x - 12 : x + 12, yT + 16, b[3], { a: i ? "right" : "left", s: 11.5 });
+  });
+  resistor(c, xM, yT, xM, yB, V.cy); label(c, nar ? "carga" : "luces y computadora", xM + 14, ym - 12, V.cy, { a: "left", s: 11, w: "500" }); label(c, "R₃ = " + Ohm(R3), xM + 14, ym + 6, V.cy, { a: "left", s: 11, w: "500" });
+  if (I3 > 0.005) arrow(c, xM - 18, ym - 20, xM - 18, ym + 20, V.cy, 2.5); label(c, "I₃ = " + sg(I3, 2) + " A", xM - 26, ym, V.cy, { a: "right", s: 11.5 });
+  dot(c, xM, yT, 5, V.acc); label(c, "A · " + fx(VA, 2) + " V", xM, yT - 16, V.acc, { s: 12.5 });
+  dot(c, xM, yB, 4, V.fg); label(c, "tierra (chasis) · 0 V", xM, yB + 16, V.dim, { s: 11, w: "500" });
+}
+bind(["kiE1", "kiE2", "kiR1", "kiR2", "kiR3"], drawKi);
+document.querySelectorAll("#kiPresets button").forEach(function (b) { b.addEventListener("click", function () {
+  var p = { marcha: [140, 126, 10, 5, 10], baja: [140, 118, 10, 5, 10], apagado: [120, 126, 10, 5, 10] }[b.dataset.p];
+  ["kiE1", "kiE2", "kiR1", "kiR2", "kiR3"].forEach(function (id, i) { $(id).value = p[i]; }); drawKi(); }); });
+
+/* =========================================================
+   08 PAQUETE DE BATERÍAS
+   ========================================================= */
+var CELL = { cil: [5, 0.07, "21700"], pri: [50, 0.9, "prismática"], bol: [60, 1.1, "bolsa"] }, VCELL = 3.75;
+function drawPk() {
+  var cell = CELL[$("pkCell").value], Ns = +$("pkS").value, Np = +$("pkP").value, P = +$("pkW").value * 1000;
+  var Vp = Ns * VCELL, Ah = Np * cell[0], E = Vp * Ah / 1000, n = Ns * Np, mass = n * cell[1], I = P / Vp, Ic = I / Np, Cr = Ic / cell[0];
+  $("pkSo").textContent = fx(Ns, 0); $("pkPo").textContent = fx(Np, 0); $("pkWo").textContent = fx(P / 1000, 0) + " kW";
+  $("pkV").textContent = fx(Vp, Vp < 100 ? 2 : 0) + " V"; $("pkAh").textContent = fx(Ah, 0) + " Ah"; $("pkE").textContent = fx(E, E < 10 ? 2 : 1) + " kWh";
+  $("pkN").textContent = fx(n, 0) + " · " + fx(mass, mass < 10 ? 1 : 0) + " kg"; $("pkI").textContent = Amp(I); $("pkIc").textContent = Amp(Ic) + " · " + fx(Cr, 1) + " C";
+  var hot = Cr > 3;
+  note("pkNote", hot ? "hot" : "", hot ? "<b>Cada celda daría " + fx(Cr, 1) + " C</b> (C = corriente que la vaciaría en una hora). Arriba de 2–3 C se calienta y envejece rápido: hacen falta más celdas en paralelo o pedir menos potencia." : "<b>En serie se suman los voltajes</b> (" + fx(Ns, 0) + " × 3.75 V); <b>en paralelo se suman las capacidades</b> (" + fx(Np, 0) + " × " + fx(cell[0], 0) + " Ah). La energía es el producto: " + fx(E, 1) + " kWh. Las celdas en paralelo también se reparten la corriente.");
+  var S = setup($("pkCanvas")); if (!S) return; var c = S.c, W = S.w, H = S.h;
+  var maxC = W < 520 ? 12 : 20, maxR = 9, cs = Math.min(Ns, maxC), rs = Math.min(Np, maxR), trC = Ns > maxC, trR = Np > maxR;
+  var ox = 56, oy = 54, aw = W - ox - 40, ah = H - oy - 104, gw = aw / cs, gh = ah / rs, cw = Math.min(gw * 0.62, 26), ch = Math.min(gh * 0.7, 30);
+  for (var i = 0; i < cs; i++) {
+    var gx = ox + i * gw + gw / 2, skip = trC && i === cs - 2;
+    if (skip) { label(c, "…", gx, oy + ah / 2, V.dim, { s: 18 }); continue; }
+    c.strokeStyle = rgba("line", 1); c.lineWidth = 1; rr(c, gx - cw / 2 - 4, oy - 6, cw + 8, ah + 12, 5); c.stroke();
+    for (var j = 0; j < rs; j++) {
+      var cy = oy + j * gh + gh / 2;
+      if (trR && j === rs - 2) { label(c, "⋮", gx, cy, V.dim, { s: 14 }); continue; }
+      c.fillStyle = rgba("cy", .25); c.strokeStyle = V.cy; c.lineWidth = 1.2; rr(c, gx - cw / 2, cy - ch / 2, cw, ch, 3); c.fill(); c.stroke();
+      c.fillStyle = V.cy; c.fillRect(gx - cw * 0.2, cy - ch / 2 - 2.5, cw * 0.4, 2.5);
+    }
+    if (i < cs - 1 && !(trC && i === cs - 3)) { var y = i % 2 ? oy + ah + 6 : oy - 6; wire(c, [[gx, y], [gx + gw, y]], V.acc, 2); }
+  }
+  label(c, "+", ox + gw / 2, oy - 22, V.or, { s: 15 }); label(c, "−", ox + (cs - 0.5) * gw, (cs % 2 ? oy - 22 : oy + ah + 22), V.cy, { s: 15 });
+  var ya = H - 58; arrow(c, ox, ya, ox + aw, ya, V.acc, 2); label(c, fx(Ns, 0) + " grupos en serie · " + fx(Vp, Vp < 100 ? 1 : 0) + " V", ox + aw / 2, ya + 15, V.acc, { s: 12 });
+  arrow(c, 28, oy + ah, 28, oy, V.cy, 2); c.save(); c.translate(16, oy + ah / 2); c.rotate(-Math.PI / 2); label(c, fx(Np, 0) + " en paralelo · " + fx(Ah, 0) + " Ah", 0, 0, V.cy, { s: 11.5 }); c.restore();
+  if (trC || trR) label(c, "se dibuja una parte del paquete", W - 12, 16, V.dim, { a: "right", s: 10.5, w: "500" });
+}
+bind(["pkS", "pkP", "pkW"], drawPk); $("pkCell").addEventListener("change", drawPk);
+document.querySelectorAll("#pkPresets button").forEach(function (b) { b.addEventListener("click", function () {
+  var p = { auto: ["cil", 96, 33, 72], pri: ["pri", 96, 3, 72], scooter: ["cil", 13, 4, 2] }[b.dataset.p];
+  $("pkCell").value = p[0]; $("pkS").value = p[1]; $("pkP").value = p[2]; $("pkW").value = p[3]; drawPk(); }); });
+
+/* =========================================================
+   09 BATERÍA REAL
+   ========================================================= */
+function drawBt() {
+  var E = +$("btE").value, r = +$("btR").value / 1000, I = +$("btI").value, Vt = E - I * r, Pt = Vt * I, Pc = E * I, L = I * I * r;
+  $("btEo").textContent = fx(E, 0) + " V"; $("btRo").textContent = Ohm(r); $("btIo").textContent = sg(I, 0) + " A";
+  $("btV").textContent = fx(Vt, 1) + " V"; $("btIsc").textContent = fx(E / r, 0) + " A";
+  if (I >= 0) { $("btPtK").innerHTML = "Potencia que entrega &nbsp;<em>V I</em>"; $("btPcK").innerHTML = "Potencia química que gasta &nbsp;<em>ε I</em>"; $("btPt").textContent = Pw(Pt); $("btPc").textContent = Pw(Pc); }
+  else { $("btPtK").innerHTML = "Potencia que recibe &nbsp;<em>V |I|</em>"; $("btPcK").innerHTML = "Potencia que se almacena &nbsp;<em>ε |I|</em>"; $("btPt").textContent = Pw(-Pt); $("btPc").textContent = Pw(-Pc); }
+  $("btLoss").textContent = Pw(L);
+  press("#btPresets button", "data-i", I);
+  if (I > 0) note("btNote", "", "<b>Al descargar, V = ε − I r:</b> parte de la fem se \"queda\" en la resistencia interna, así que el voltaje en terminales baja a " + fx(Vt, 1) + " V y se generan " + Pw(L) + " de calor dentro de la batería. Eficiencia " + fx(Vt / E * 100, 1) + " %.");
+  else if (I < 0) note("btNote", "good", "<b>Al cargar (regenerar) la corriente entra:</b> hay que empujarla con más voltaje que la fem, V = ε + |I| r = " + fx(Vt, 1) + " V. De " + Pw(-Pt) + " que llegan, " + Pw(-Pc) + " se guardan y " + Pw(L) + " se van en calor.");
+  else note("btNote", "", "<b>Sin corriente, el voltaje en terminales es la fem.</b> Un multímetro en circuito abierto mide ε.");
+  var S = setup($("btCanvas")); if (!S) return; var c = S.c, W = S.w, H = S.h;
+  var x0 = 64, x1 = W - 26, y0 = H - 46, y1 = 34, imax = 400, vlo = Math.floor((E - imax * r - 10) / 20) * 20, vhi = Math.ceil((E + imax * r + 10) / 20) * 20;
+  var X = function (i) { return x0 + (i + imax) / (2 * imax) * (x1 - x0); }, Y = function (v) { return y0 - (v - vlo) / (vhi - vlo) * (y0 - y1); };
+  c.fillStyle = rgba("ok", .06); c.fillRect(x0, y1, X(0) - x0, y0 - y1); c.fillStyle = rgba("or", .06); c.fillRect(X(0), y1, x1 - X(0), y0 - y1);
+  c.strokeStyle = V.line; c.lineWidth = 1; c.font = "10.5px " + MONO; c.fillStyle = V.dim;
+  var sv = niceStep(vhi - vlo, 5); c.textAlign = "right"; c.textBaseline = "middle";
+  for (var v = Math.ceil(vlo / sv) * sv; v <= vhi + 1e-9; v += sv) { c.beginPath(); c.moveTo(x0, Y(v)); c.lineTo(x1, Y(v)); c.stroke(); c.fillText(fx(v, 0), x0 - 6, Y(v)); }
+  c.textAlign = "center"; c.textBaseline = "top";
+  for (var i = -400; i <= 400; i += 100) { c.beginPath(); c.moveTo(X(i), y0); c.lineTo(X(i), y1); c.stroke(); c.fillText(sg(i, 0), X(i), y0 + 5); }
+  c.strokeStyle = V.dim; c.beginPath(); c.moveTo(X(0), y1); c.lineTo(X(0), y0); c.stroke();
+  label(c, "corriente I [A]", x1, y0 + 22, V.dim, { a: "right", b: "top", s: 11, w: "500" }); label(c, "V en terminales [V]", x0 + 6, y1 - 4, V.dim, { a: "left", b: "bottom", s: 11, w: "500" });
+  label(c, "carga · regeneración", X(-200), y1 + 12, V.ok, { s: 11, w: "500" }); label(c, "descarga · acelerar", X(200), y1 + 12, V.or, { s: 11, w: "500" });
+  c.setLineDash([5, 4]); c.strokeStyle = V.cy; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x0, Y(E)); c.lineTo(x1, Y(E)); c.stroke(); c.setLineDash([]);
+  label(c, "ε = " + fx(E, 0) + " V", x1 - 4, Y(E) - 10, V.cy, { a: "right", s: 11.5 });
+  c.strokeStyle = V.acc; c.lineWidth = 3; c.beginPath(); c.moveTo(X(-imax), Y(E + imax * r)); c.lineTo(X(imax), Y(E - imax * r)); c.stroke();
+  var px = X(I), py = Y(Vt); c.strokeStyle = V.fg; c.lineWidth = 1; c.setLineDash([3, 3]); c.beginPath(); c.moveTo(px, py); c.lineTo(px, Y(E)); c.stroke(); c.setLineDash([]);
+  dot(c, px, py, 6, V.fg);
+  label(c, fx(Vt, 1) + " V", px + (I > 200 ? -10 : 10), py + (I >= 0 ? 16 : -16), V.fg, { a: I > 200 ? "right" : "left", s: 12.5 });
+  if (Math.abs(I) > 30) label(c, "I r = " + fx(Math.abs(I * r), 1) + " V", px + (I > 0 ? 8 : -8), (py + Y(E)) / 2, V.dim, { a: I > 0 ? "left" : "right", s: 11, w: "500" });
+}
+bind(["btE", "btR", "btI"], drawBt);
+document.querySelectorAll("#btPresets button").forEach(function (b) { b.addEventListener("click", function () { $("btI").value = b.dataset.i; drawBt(); }); });
+
+/* =========================================================
+   AUTOEVALUACIÓN
+   ========================================================= */
+var QZ = [
+  { q: "Si la distancia entre dos cargas se reduce a la mitad, la fuerza:", o: ["Se multiplica por 4", "Se duplica", "Se reduce a la mitad", "No cambia"], c: 0, e: "F va con 1/r²: (1/2)² en el denominador da 4 veces más fuerza." },
+  { q: "El campo eléctrico de una carga negativa apunta:", o: ["Hacia la carga", "Alejándose de la carga", "Perpendicular a ella", "No tiene dirección"], c: 0, e: "El campo indica la fuerza sobre una carga de prueba positiva, que es atraída por la negativa." },
+  { q: "Una batería de 360 V significa que cada coulomb recibe:", o: ["360 J", "360 W", "360 A", "1/360 J"], c: 0, e: "1 V = 1 J/C. El voltaje es energía por unidad de carga." },
+  { q: "Un cable de cobre del doble de largo y el doble de sección tiene:", o: ["La misma resistencia", "El doble", "La mitad", "Cuatro veces más"], c: 0, e: "R = ρL/A: el doble de L duplica R y el doble de A la divide entre 2; se cancelan." },
+  { q: "Un cargador de 7.2 kW funciona 5 h. ¿Qué energía entrega?", o: ["36 kWh", "1.44 kWh", "7.2 kWh", "36 kW"], c: 0, e: "E = P t = (7.2 kW)(5 h) = 36 kWh. Ojo: kW es potencia y kWh es energía." },
+  { q: "Se transmite la misma potencia por los mismos cables, pero con 10 veces más voltaje. Las pérdidas I²R:", o: ["Bajan 100 veces", "Bajan 10 veces", "No cambian", "Suben 10 veces"], c: 0, e: "I = P/V baja 10 veces y la pérdida va con I², así que baja 100 veces." },
+  { q: "En resistencias en paralelo, ¿qué es igual para todas?", o: ["El voltaje", "La corriente", "La potencia", "La resistencia"], c: 0, e: "Todas están conectadas entre los mismos dos nodos; la corriente se reparte según cada R." },
+  { q: "La ley de nodos de Kirchhoff expresa la conservación de:", o: ["La carga", "La energía", "El momento", "El voltaje"], c: 0, e: "La carga que entra a un nodo tiene que salir; no se acumula. La ley de mallas expresa la conservación de la energía." },
+  { q: "Un paquete de 96 celdas en serie de 3.75 V y 5 Ah tiene:", o: ["360 V y 5 Ah", "3.75 V y 480 Ah", "360 V y 480 Ah", "96 V y 5 Ah"], c: 0, e: "En serie se suman los voltajes; la capacidad en Ah es la de una celda. Para más Ah hacen falta celdas en paralelo." },
+  { q: "Una batería con ε = 360 V y r = 0.1 Ω entrega 300 A. El voltaje en terminales es:", o: ["330 V", "360 V", "390 V", "30 V"], c: 0, e: "V = ε − I r = 360 − 30 = 330 V. Al regenerar la corriente entra y el voltaje sube por encima de ε." }
+];
+var ORD = [[1,0,3,2],[2,3,0,1],[0,2,1,3],[3,1,2,0],[1,3,0,2],[2,0,3,1],[3,2,1,0],[0,3,2,1],[2,1,0,3],[1,2,3,0]];
+var qScore = 0, qDone = 0, qBox = $("p-autoevaluacion");
+function quizBuild() {
+  qScore = 0; qDone = 0; qBox.querySelectorAll(".qcard").forEach(function (n) { n.remove(); }); $("score").textContent = "0 de " + QZ.length + " respondidas";
+  QZ.forEach(function (it, qi) {
+    var card = document.createElement("div"); card.className = "card qcard";
+    card.innerHTML = '<span class="tag">Pregunta ' + (qi + 1) + '</span><h3>' + it.q + '</h3><div class="opts"></div><p class="fb" hidden></p>';
+    var opts = card.querySelector(".opts"), fb = card.querySelector(".fb");
+    ORD[qi].forEach(function (oi) { var b = document.createElement("button"); b.type = "button"; b.textContent = it.o[oi]; b.dataset.i = oi;
+      b.addEventListener("click", function () {
+        opts.querySelectorAll("button").forEach(function (x) { x.disabled = true; if (+x.dataset.i === it.c) x.classList.add("right"); });
+        var ok = oi === it.c; if (!ok) b.classList.add("wrong"); if (ok) qScore++; qDone++;
+        fb.hidden = false; fb.innerHTML = '<b class="' + (ok ? "ok" : "no") + '">' + (ok ? "Correcto." : "No es esa.") + "</b> " + it.e;
+        $("score").innerHTML = qDone < QZ.length ? qDone + " de " + QZ.length + " respondidas · <b>" + qScore + " correctas</b>" : "Resultado: <b>" + qScore + " de " + QZ.length + "</b>" + (qScore === QZ.length ? " · listo para magnetismo" : " · revisa los ejemplos de las que fallaste");
+      }); opts.appendChild(b); });
+    qBox.appendChild(card);
+  });
+}
+$("quizReset").addEventListener("click", quizBuild);
+quizBuild();
+
+/* =========================================================
+   PESTAÑAS
+   ========================================================= */
+var cur = "coulomb";
+var DRAW = { coulomb: drawCl, potencial: drawPo, ohm: drawOhEntry, potencia: drawPw, joule: drawJl, "serie-paralelo": drawSp, kirchhoff: drawKi, paquete: drawPk, bateria: drawBt, ejemplos: function () {}, autoevaluacion: function () {} };
+var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+function nameOf(t) { return t.id.slice(2); }
+function show(name) {
+  if (!DRAW[name]) name = "coulomb";
+  cur = name;
+  tabs.forEach(function (t) { var on = nameOf(t) === name; t.setAttribute("aria-selected", on ? "true" : "false"); t.tabIndex = on ? 0 : -1; $("p-" + nameOf(t)).hidden = !on; });
+  DRAW[name]();
+}
+function redibujar() { if (cur === "ohm") drawOh(false); else DRAW[cur](); }
+function go(name) { if (location.hash !== "#" + name) { try { location.hash = name; } catch (e) { show(name); } } else show(name); }
+tabs.forEach(function (t, i) {
+  t.addEventListener("click", function () { go(nameOf(t)); });
+  t.addEventListener("keydown", function (e) {
+    var k = e.key, j = null;
+    if (k === "ArrowRight") j = (i + 1) % tabs.length; else if (k === "ArrowLeft") j = (i - 1 + tabs.length) % tabs.length; else if (k === "Home") j = 0; else if (k === "End") j = tabs.length - 1;
+    if (j !== null) { e.preventDefault(); go(nameOf(tabs[j])); tabs[j].focus(); }
+  });
+});
+window.addEventListener("hashchange", function () { show(location.hash.slice(1)); });
+var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(redibujar, 60); });
+try { new MutationObserver(function () { leerTema(); rotulo(); redibujar(); }).observe(root, { attributes: true, attributeFilter: ["data-tema"] }); } catch (e) {}
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(redibujar);
+show(location.hash.slice(1) || "coulomb");
+})();
+</script>
+</body>
+</html>
